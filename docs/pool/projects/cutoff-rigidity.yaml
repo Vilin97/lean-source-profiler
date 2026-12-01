@@ -12,6 +12,18 @@ summary: >-
   of the Gaussian projection give a lower bound on the quadratic transport
   cost to equilibrium. A separate Hilbert-space development constructs the
   Friedrichs resolvent and its strongly continuous contraction semigroup.
+  The closed energy inherits energy-decreasing maps from the operator core.
+  A variational comparison criterion gives fixed points of these maps on
+  resolvent vectors. On a smooth weighted Riemannian manifold with finite
+  weighted volume, the negative diffusion generator on smooth compactly
+  supported functions has a symmetric nonnegative dense core in L².
+  Its Friedrichs resolvent and semigroup preserve almost-everywhere nonnegativity.
+  On a complete connected manifold the constant one has zero closed energy.
+  The semigroup fixes it, preserves functions between zero and one almost
+  everywhere, and preserves the integral against the weighted volume. Given
+  continuous representatives of the positive-time L² outputs, the semigroup
+  is represented by Markov kernels that compose, preserve weighted volume, and
+  satisfy the pointwise Dynkin identity on smooth compactly supported functions.
 branch: probability theory
 entry_module: LeanPool.CutoffRigidity
 authors:
@@ -40,6 +52,22 @@ main_declarations:
 - CutoffRigidity.Riemann.Diff.FormData.eq_resolvent_of_weak
 - CutoffRigidity.Riemann.Diff.FormData.tendsto_euler
 - CutoffRigidity.Riemann.Diff.FormData.semigroup_integral_D
+- CutoffRigidity.Riemann.Diff.FormData.contraction_energy
+- CutoffRigidity.Riemann.Diff.FormData.resolvent_fixed_of_comparison
+- CutoffRigidity.Riemann.Diff.diffFormData
+- CutoffRigidity.Riemann.Diff.diffusion_resolvent_nonneg
+- CutoffRigidity.Riemann.Diff.diffusion_semigroup_nonneg
+- CutoffRigidity.Riemann.Diff.oneL2_mem_diffusion_form_zero_energy
+- CutoffRigidity.Riemann.Diff.diffusion_resolvent_one
+- CutoffRigidity.Riemann.Diff.diffusion_semigroup_one
+- CutoffRigidity.Riemann.Diff.diffusion_semigroup_mapsTo_zero_one
+- CutoffRigidity.Riemann.Diff.diffusion_semigroup_preserves_integral
+- CutoffRigidity.L2Kernel.HasContinuousRepresentatives.locally_bounded
+- CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_integral
+- CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_add
+- CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_markov
+- CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_invariant
+- CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_dynkin
 main_results:
 - declaration: CutoffRigidity.normalized_convexInteraction_theorem
   informal: >-
@@ -92,6 +120,73 @@ main_results:
   informal: >-
     For initial data in the original dense operator domain, the semigroup
     satisfies the integrated evolution equation with the original operator.
+- declaration: CutoffRigidity.Riemann.Diff.FormData.contraction_energy
+  informal: >-
+    A continuous map preserving the dense operator core and decreasing energy
+    there preserves the completed Friedrichs form domain and decreases its energy.
+- declaration: CutoffRigidity.Riemann.Diff.FormData.resolvent_fixed_of_comparison
+  informal: >-
+    If such a map does not increase the norm of a Friedrichs resolvent vector
+    and the forcing term has nonnegative pairing with its displacement, the
+    map fixes that vector.
+- declaration: CutoffRigidity.Riemann.Diff.diffFormData
+  informal: >-
+    The negative weighted diffusion generator on the smooth compactly supported
+    core is densely defined, symmetric and nonnegative in L² of the finite
+    weighted measure. Its core energy is the integrated gradient pairing.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_resolvent_nonneg
+  informal: >-
+    For every positive resolvent parameter, the Friedrichs resolvent of
+    the weighted diffusion generator sends nonnegative L² functions to
+    nonnegative L² functions, up to almost-everywhere equality.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_semigroup_nonneg
+  informal: >-
+    At every nonnegative time, the Friedrichs semigroup for the same
+    weighted diffusion generator preserves almost-everywhere nonnegativity.
+- declaration: CutoffRigidity.Riemann.Diff.oneL2_mem_diffusion_form_zero_energy
+  informal: >-
+    On a complete connected smooth Riemannian manifold with finite smooth
+    weighted volume, the constant one belongs to the closed Friedrichs form
+    domain of the negative weighted diffusion generator and has zero energy.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_resolvent_one
+  informal: >-
+    In the same complete connected setting, the resolvent for a positive
+    parameter sends the constant one to the constant inverse parameter.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_semigroup_one
+  informal: >-
+    The Friedrichs semigroup fixes one at every nonnegative time in the
+    complete connected setting.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_semigroup_mapsTo_zero_one
+  informal: >-
+    In the complete connected setting the semigroup maps the L² order interval
+    from zero to one into itself at every nonnegative time.
+- declaration: CutoffRigidity.Riemann.Diff.diffusion_semigroup_preserves_integral
+  informal: >-
+    On the same complete connected manifold, integration against the finite
+    weighted volume is invariant under the semigroup on every L² vector.
+- declaration: CutoffRigidity.L2Kernel.HasContinuousRepresentatives.locally_bounded
+  informal: >-
+    For a bounded L² operator with continuous range representatives, on a
+    locally compact Hausdorff space with full-support measure, the supremum
+    on any compact set of an output representative is bounded by a constant
+    times the norm of the input.
+- declaration: CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_integral
+  informal: >-
+    Assuming continuous representatives at positive times, integration against
+    the weighted Friedrichs transition recovers the continuous L² output.
+- declaration: CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_add
+  informal: Under the same regularity input, the transition kernels compose in time.
+- declaration: CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_markov
+  informal: >-
+    On a complete connected manifold, these kernels have probability
+    transitions at every nonnegative time.
+- declaration: CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_invariant
+  informal: Weighted volume is invariant under these kernels on a complete connected manifold.
+- declaration: CutoffRigidity.Riemann.Diff.diffusionTransitionKernel_dynkin
+  informal: >-
+    With continuous representatives at positive times, the same weighted
+    Friedrichs transition kernels satisfy Dynkin’s integral identity at
+    every starting point on every smooth compactly supported test function.
 tags:
 - curvature
 - spectral-gap
