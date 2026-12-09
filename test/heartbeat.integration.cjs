@@ -60,6 +60,25 @@ example : True := by
     await assert.rejects(runProcess(backend.leanExecutable, [budget], project, undefined, undefined, backend.env),
       /The heartbeat budget is 200000000/);
     await capture({ file: budget, extensionRoot, output: path.join(project, 'budget.json') });
-    console.log('PASS heartbeat: compact source timers preserve native internal-tracing fast path and typeclass limits; only the default budget is lifted.');
+    // The same holds for the default typeclass budget: an instance search outside a source
+    // scope is charged for the retained tracing and failed only under capture.
+    const typeclass = path.join(project, 'Typeclass.lean');
+    await fs.writeFile(typeclass, `import Lean
+open Lean Elab Tactic
+elab "check_typeclass_budget " n:num : tactic => do
+  let actual := Lean.Meta.synthInstance.maxHeartbeats.get (← getOptions)
+  unless actual == n.getNat do throwError "The typeclass budget is {actual}."
+example : True := by
+  check_typeclass_budget 0
+  trivial
+set_option synthInstance.maxHeartbeats 300 in
+example : True := by
+  check_typeclass_budget 300
+  trivial
+`);
+    await assert.rejects(runProcess(backend.leanExecutable, [typeclass], project, undefined, undefined, backend.env),
+      /The typeclass budget is 20000/);
+    await capture({ file: typeclass, extensionRoot, output: path.join(project, 'typeclass.json') });
+    console.log('PASS heartbeat: compact source timers preserve native internal-tracing fast path and explicit limits; only the default budgets are lifted.');
   } finally { await fs.rm(project, { recursive: true, force: true }); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
