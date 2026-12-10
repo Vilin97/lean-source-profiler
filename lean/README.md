@@ -90,11 +90,14 @@ duration must not be presented as the exclusive cost of unfolding that declarati
   Merely setting profiling to false still activates Lean's internal trace checks and can
   spend a typeclass search's heartbeat budget on instrumentation. Source timers and outer
   command/async scopes are retained; proof limits and all other native options are preserved.
-- Lean's default `maxHeartbeats` and `synthInstance.maxHeartbeats` budgets are not enforced
-  during capture. Outside source scopes the retained command, header and async traces keep
-  internal tracing active, and that work counts against both budgets: a declaration or an
-  instance search that builds natively close to a default limit would fail only when
-  profiled. Build the file natively first if the budgets matter. A value of either option
+- Lean's default `maxHeartbeats` budget is not enforced during capture, and the default
+  `synthInstance.maxHeartbeats` budget is four times Lean's. Outside source scopes the retained
+  command, header and async traces keep internal tracing active, and that work counts against
+  both budgets: a declaration or an instance search that builds natively close to a default
+  limit would fail only when profiled. The typeclass budget stays finite because a search that
+  reaches it fails with an error elaboration can recover from; files build with such searches,
+  and without a limit they need not end. Each costs up to four times its native time in the
+  recording. Build the file natively first if the budgets matter. A value of either option
   set by the project or by `set_option` in the source is preserved, as is every other limit.
 - Formatting happens after the timed frontend interval. Large traces can take substantially
   longer to format/export than the proof took to elaborate.

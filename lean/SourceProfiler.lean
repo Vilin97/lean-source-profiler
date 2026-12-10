@@ -426,6 +426,10 @@ partial def visitCompact (msg : MessageData) (parent : Int := -1)
     for child in children do visitCompact child (Int.ofNat id) source
   | _ => pure ()
 
+/-- How far capture raises Lean's default `synthInstance.maxHeartbeats`. Retained tracing made
+one instance search that passes natively need more than the default and less than twice it. -/
+def typeclassBudgetFactor : Nat := 4
+
 def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") : IO UInt32 := do
   initSearchPath (← findSysroot)
   unsafe enableInitializersExecution
@@ -451,13 +455,19 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
   -- linter warnings become errors.
   let configuredOpts := setup?.map (·.options.toOptions) |>.getD Options.empty
   let configuredOpts := configuredOpts.erase `warningAsError
-  -- Lean's default heartbeat budgets are build gates, and the caller has already built the
-  -- file natively. Outside source scopes the retained command, header and async traces keep
-  -- Lean's internal tracing active, and that work is charged to the same budgets, so a
-  -- declaration or an instance search that builds close to a default limit fails only when
-  -- it is profiled. A budget the project or the source sets explicitly is kept.
+  -- Outside source scopes the retained command, header and async traces keep Lean's internal
+  -- tracing active, and that work is charged to Lean's heartbeat budgets, so a declaration or
+  -- an instance search that builds close to a default limit fails only when it is profiled.
+  -- The caller has already built the file natively, so the default `maxHeartbeats`, which no
+  -- successful build can have reached, is not enforced. The default typeclass budget is
+  -- different: an instance search that reaches it fails with an ordinary error, which
+  -- elaboration often recovers from, and files do build with such searches in them. Without
+  -- a limit those searches need not end (one ran for hours and held 80 GB), so that default
+  -- is raised by a fixed factor instead of lifted. A budget the project or the source sets
+  -- explicitly is kept.
   let configuredOpts := Lean.maxHeartbeats.setIfNotSet configuredOpts 0
-  let configuredOpts := Lean.Meta.synthInstance.maxHeartbeats.setIfNotSet configuredOpts 0
+  let configuredOpts := Lean.Meta.synthInstance.maxHeartbeats.setIfNotSet configuredOpts
+    (typeclassBudgetFactor * Lean.Meta.synthInstance.maxHeartbeats.defValue)
   let baseOpts := Lean.Elab.async.setIfNotSet configuredOpts true
   let baseOpts := Lean.internal.cmdlineSnapshots.setIfNotSet baseOpts true
   let sourceOnly := mode == "compact" || mode == "verify"

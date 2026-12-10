@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { isDeepStrictEqual } = require('node:util');
-const { capture, readProfile } = require('../out/capture.js');
+const { capture, readProfile, ProcessLimitError } = require('../out/capture.js');
 const { discoverLeanFiles } = require('../out/collection.js');
 const { summarize } = require('./whole-pool-summary.cjs');
 
@@ -14,6 +14,28 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 const fileDigest = async file => digest(await fs.readFile(file));
 const now = () => new Date().toISOString();
+
+// What the public recording says about a file that was left out. Fixed texts: the
+// diagnostics hold local paths and stay in the recording's errors.json.
+const REASONS = { time: 'Capture stopped at the time limit.', memory: 'Capture stopped at the memory limit.', error: 'Capture failed.' };
+
+function setting(name, fallback, whole = false) {
+  const text = process.env[name];
+  if (text === undefined || text === '') return fallback;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0 || (whole ? !Number.isInteger(value) : value === 0)) throw new Error(`Invalid ${name}: ${text}`);
+  return value;
+}
+
+// One file may not hold the machine: on 2026-12-10 a single capture ran for 6 hours 45
+// minutes and held 80 GB. The slowest of the 47,897 captures published on 2026-12-01 took
+// 70 seconds. A publication leaves out the few files that cannot be captured within these
+// bounds, or at all, and names them; more than a few means the fault is not in the files.
+function bounds() {
+  return { fileSeconds: setting('LEAN_POOL_PROFILE_FILE_SECONDS', 1800),
+    fileMemoryBytes: Math.round(setting('LEAN_POOL_PROFILE_FILE_MEMORY_GIB', 16) * 2 ** 30),
+    maxFailedFiles: setting('LEAN_POOL_PROFILE_MAX_FAILED_FILES', 10, true) };
+}
 
 async function writeJson(file, value) {
   await fs.mkdir(path.dirname(file), { recursive: true });
@@ -97,12 +119,12 @@ async function completed(repository, output, entry) {
   } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
-async function captureFile(repository, output, entry, lake, signal) {
+async function captureFile(repository, output, entry, lake, signal, limits, captureProfile = capture) {
   if (await completed(repository, output, entry)) return;
   const source = path.join(repository, entry.path), setup = setupPath(repository, entry);
   const setupBefore = await fileDigest(setup);
   if (await fileDigest(source) !== entry.sha256) throw new Error('Source changed before capture.');
-  const profile = await capture({ file: source, extensionRoot, output: rawPath(output, entry), mode: 'compact', thresholdMs: 1, lakePath: lake, signal });
+  const profile = await captureProfile({ file: source, extensionRoot, output: rawPath(output, entry), mode: 'compact', thresholdMs: 1, lakePath: lake, signal, limits });
   if (profile.moduleSetup?.mode !== 'lake' || setupBefore !== await fileDigest(setup)) throw new Error('Capture did not retain its native module setup.');
   if (digest(profile.sourceText) !== entry.sha256) throw new Error('Captured source does not match the inventory.');
   await writeJson(summaryPath(output, entry), summarize(profile, entry));
@@ -110,7 +132,7 @@ async function captureFile(repository, output, entry, lake, signal) {
     rawSha256: await fileDigest(rawPath(output, entry)), summarySha256: await fileDigest(summaryPath(output, entry)) });
 }
 
-async function audit(repository, output, expected, signal) {
+async function audit(repository, output, expected, signal, failures = new Map()) {
   const actual = await inventory(repository, signal);
   if (!isDeepStrictEqual(actual, expected)) throw new Error('Final source inventory differs from the pinned inventory.');
   const files = {}, entries = [], versions = new Set();
@@ -118,6 +140,7 @@ async function audit(repository, output, expected, signal) {
     const builds = await readJson(path.join(output, 'builds', project.name + '.json'));
     for (const entry of project.files) {
       if (signal.aborted) throw new Error('Audit cancelled.');
+      if (failures.has(entry.path)) { entries.push({ id: entry.id, path: entry.path, status: 'error', error: failures.get(entry.path) }); continue; }
       if (builds[entry.path] !== await fileDigest(setupPath(repository, entry)) || !await completed(repository, output, entry)) throw new Error(`Missing or changed native build/capture: ${entry.path}`);
       const profile = await readProfile(rawPath(output, entry));
       const summary = await readJson(summaryPath(output, entry));
@@ -131,8 +154,10 @@ async function audit(repository, output, expected, signal) {
   return { files, entries, versions: [...versions] };
 }
 
-async function finish(repository, output, expected, signal) {
-  const checked = await audit(repository, output, expected, signal), completedAt = now();
+async function finish(repository, output, expected, signal, errors = [], limits = bounds()) {
+  const failures = new Map(errors.map(error => [error.path, REASONS[error.reason] ?? REASONS.error]));
+  const checked = await audit(repository, output, expected, signal, failures), completedAt = now();
+  const failed = checked.entries.filter(entry => entry.status === 'error').map(({ path, error }) => ({ path, error }));
   const { startedAt } = await readJson(path.join(output, 'run.json'));
   const session = { schemaVersion: 2, kind: 'lean-source-profile-session', startedAt, completedAt, status: 'complete',
     wallMs: Date.parse(completedAt) - Date.parse(startedAt), plannedFileCount: expected.files, files: checked.entries,
@@ -140,13 +165,33 @@ async function finish(repository, output, expected, signal) {
   await writeJson(path.join(output, 'full/overview.json'), { name: 'LeanPool', commit: expected.commit, profilerCommit: expected.profilerCommit,
     inventory: expected.projects.map(project => ({ name: project.name, files: project.files.length, lines: project.lines })), session, files: checked.files });
   await writeJson(path.join(output, 'final-coverage.json'), { checkedAt: completedAt, result: 'PASS', expected: expected.files,
-    filesystemFiles: expected.files, successful: checked.entries.length, failed: 0, missing: [], unexpected: [],
+    filesystemFiles: expected.files, successful: checked.entries.length - failed.length, failed: failed.length, failedFiles: failed, limits,
+    missing: [], unexpected: [],
     allSourcesUnchanged: true, allSummariesMatchRecordings: true, allProjectBuildsPassed: true, projectGroups: expected.projects.length,
     sessionCompletedAt: completedAt, commit: expected.commit });
 }
 
-async function capturePool(repository, output, lake, signal) {
+// The capture failures of the pass before this one. A file is left out of a publication
+// only when it has failed in two passes: the first failure may be a missing import or a
+// stopped machine, which the caller repairs before it runs the next pass.
+async function earlierFailures(output) {
+  try { return new Set((await readJson(path.join(output, 'errors.json'))).filter(error => error.stage === 'capture').map(error => error.path)); }
+  catch (error) { if (error.code === 'ENOENT') return new Set(); throw error; }
+}
+
+function refusal(errors, earlier, maxFailedFiles) {
+  const builds = errors.filter(error => error.stage === 'build'), captures = errors.filter(error => error.stage === 'capture');
+  const first = captures.filter(error => !earlier.has(error.path));
+  if (builds.length) return `${builds.length} project builds failed.`;
+  if (first.length) return `${first.length} files failed capture for the first time; the next pass captures them again.`;
+  if (captures.length > maxFailedFiles) return `${captures.length} files failed capture twice; a publication leaves out at most ${maxFailedFiles}.`;
+  return undefined;
+}
+
+async function capturePool(repository, output, lake, signal, captureProfile = capture) {
+  const limits = bounds();
   const expected = await initialize(repository, output, signal), errors = [];
+  const earlier = await earlierFailures(output);
   let successful = 0;
   const progress = async (stage, current) => writeJson(path.join(output, 'progress.json'), { stage, current,
     successful, failed: errors.length, planned: expected.files, commit: expected.commit, updatedAt: now() });
@@ -164,17 +209,19 @@ async function capturePool(repository, output, lake, signal) {
       if (signal.aborted) throw new Error('Capture cancelled.');
       await progress('capture', entry.path);
       console.log(`[${successful + errors.length + 1}/${expected.files}] ${entry.path}`);
-      try { await captureFile(repository, output, entry, lake, signal); successful++; }
+      try { await captureFile(repository, output, entry, lake, signal, { seconds: limits.fileSeconds, memoryBytes: limits.fileMemoryBytes }, captureProfile); successful++; }
       catch (error) {
         if (signal.aborted) throw error;
-        errors.push({ path: entry.path, stage: 'capture', error: error.message });
+        errors.push({ path: entry.path, stage: 'capture', reason: error instanceof ProcessLimitError ? error.limit : 'error', error: error.message });
         console.error(`Capture failed for ${entry.path}: ${error.message}`);
       }
     }
   }
   await writeJson(path.join(output, 'errors.json'), errors);
-  if (errors.length) { await progress('failed'); throw new Error(`${errors.length} build/capture failures. Successful checkpoints are retained; publication refused.`); }
-  await progress('audit'); await finish(repository, output, expected, signal); await progress('complete');
+  const refused = refusal(errors, earlier, limits.maxFailedFiles);
+  if (refused) { await progress('failed'); throw new Error(`${refused} Successful checkpoints are retained; publication refused.`); }
+  for (const error of errors) console.error(`Left out of the publication: ${error.path}: ${REASONS[error.reason]}`);
+  await progress('audit'); await finish(repository, output, expected, signal, errors, limits); await progress('complete');
 }
 
 async function main() {
@@ -185,5 +232,5 @@ async function main() {
   await capturePool(path.resolve(args[0]), path.resolve(args[1]), process.env.LAKE || 'lake', controller.signal);
 }
 
-module.exports = { inventory, capturePool, audit, completed, buildProject };
+module.exports = { inventory, capturePool, audit, completed, buildProject, bounds, refusal };
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode ||= 1; });

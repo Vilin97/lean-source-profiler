@@ -15,6 +15,11 @@ FILE_FIELDS = {
     "exporterDriverSha256",
     "captureMode", "sourceClock", "configurationMode", "moduleOptions",
 }
+# The only texts a file left out of the recording may carry: its diagnostics hold local paths.
+PUBLIC_ERRORS = {
+    "Capture stopped at the time limit.", "Capture stopped at the memory limit.",
+    "Capture failed.",
+}
 SESSION_FIELDS = {
     "schemaVersion", "kind", "startedAt", "completedAt", "status", "wallMs",
     "plannedFileCount", "leanVersions", "configurationMode", "excluded",
@@ -77,16 +82,24 @@ def export_dataset(base, destination):
     entries = session["files"]
     assert session["status"] == "complete" and coverage["result"] == "PASS"
     assert len(entries) == len(expected) == inventory["files"]
-    assert all(entry["status"] == "ok" for entry in entries)
     assert {entry["path"] for entry in entries} == set(expected)
+    captured = [entry for entry in entries if entry["status"] == "ok"]
+    failed = [entry for entry in entries if entry["status"] == "error"]
+    assert len(captured) + len(failed) == len(entries)
+    assert len(failed) == coverage.get("failed", 0)
+    assert all(entry["error"] in PUBLIC_ERRORS for entry in failed)
+    assert all(file["error"] in PUBLIC_ERRORS for file in coverage.get("failedFiles", []))
+    assert set(overview["files"]) == {entry["path"] for entry in captured}
     manifests = []
-    for entry in entries:
+    for entry in captured:
         manifests.append(export_file(base, destination, entry, expected[entry["path"]]))
         if len(manifests) % 500 == 0:
-            print(json.dumps({"exported": len(manifests), "total": len(entries)}), flush=True)
+            print(json.dumps({"exported": len(manifests), "total": len(captured)}), flush=True)
     public_session = {key: value for key, value in session.items() if key in SESSION_FIELDS}
-    public_session["files"] = [{"id": entry["id"], "path": entry["path"], "status": "ok"}
-                               for entry in entries]
+    public_session["files"] = [
+        {"id": entry["id"], "path": entry["path"], "status": entry["status"],
+         **({"error": entry["error"]} if entry["status"] == "error" else {})}
+        for entry in entries]
     line_counts = {file["path"]: file["lines"] for file in manifests}
     public_overview = {**overview, "session": public_session,
                        "files": {path: {**{key: value for key, value in file.items()
@@ -108,7 +121,8 @@ def main():
         "schemaVersion": 1, "kind": "leanpool-public-source-profile",
         "builtAt": datetime.now(timezone.utc).isoformat(),
         "commit": inventory["commit"], "profilerCommit": inventory["profilerCommit"],
-        "fileCount": len(files), "projectGroups": len(inventory["projects"]),
+        "fileCount": len(files), "failedFileCount": coverage.get("failed", 0),
+        "projectGroups": len(inventory["projects"]),
         "startedAt": session["startedAt"], "completedAt": session["completedAt"],
         "elapsedMs": session["wallMs"], "overview": overview, "files": files,
         "includes": ["projects", "folders", "files", "declarations", "source-lines"],

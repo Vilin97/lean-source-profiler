@@ -30,13 +30,24 @@ capture retains semantic declarations, source ranges, thread IDs and source
 scopes. It uses the module's native Lake setup and options without changing
 source files or repository settings.
 
-A run may take more than 24 hours and has no runtime timeout. Successful files
+A run may take more than two days and has no runtime timeout. Successful files
 are checkpointed with source, setup, recording and summary hashes. Failures
 retry on the same commits and reuse valid checkpoints; interrupted jobs resume
 after VM reboot. Before export, a fresh audit validates every recording and
-recomputes every summary. Incomplete coverage leaves the previous snapshot
-published. An ordinary Git push publishes the dataset to GitHub Pages while
-preserving the viewer's current HTML, JavaScript and CSS.
+recomputes every summary. An ordinary Git push publishes the dataset to GitHub
+Pages while preserving the viewer's current HTML, JavaScript and CSS.
+
+One file cannot hold the machine or the publication. The capture of a file is
+stopped after 30 minutes or at 16 GiB of memory
+(`LEAN_POOL_PROFILE_FILE_SECONDS`, `LEAN_POOL_PROFILE_FILE_MEMORY_GIB`); the
+slowest of the 47,897 captures published on 2026-12-01 took 70 seconds. A file
+whose capture fails is captured again in the next pass, after the VM job has
+rebuilt it and its imports. A file that fails in two passes is left out: the
+explorer's header counts it, the coverage panel and
+[coverage audit](pool/coverage.json) name it with the reason, and its project
+is shown without it. A recording leaves out at most ten files
+(`LEAN_POOL_PROFILE_MAX_FAILED_FILES`); with more, or with a project that does
+not build, nothing is published and the previous snapshot stays.
 
 The first public recording, from September 2026, used detailed tracing: 7,060
 files in 214 groups took 55 hours 34 minutes including builds, retries and
@@ -83,8 +94,8 @@ python3 scripts/export-whole-pool.py /data/whole-pool-recording /data/public-poo
 
 The capture command resumes an existing recording only if its pinned source
 inventory, project configuration and profiler commit are unchanged. The export
-requires complete coverage, verifies source hashes and writes deterministic
-gzip assets. Its manifest records each public asset's size and SHA256.
+requires an audited recording that accounts for every inventoried file,
+verifies source hashes and writes deterministic gzip assets. Its manifest records each public asset's size and SHA256.
 
 The public snapshot preserves source text, declarations, ranges and timing
 anchors, with repository-relative paths. Raw captures and build receipts stay

@@ -60,8 +60,9 @@ example : True := by
     await assert.rejects(runProcess(backend.leanExecutable, [budget], project, undefined, undefined, backend.env),
       /The heartbeat budget is 200000000/);
     await capture({ file: budget, extensionRoot, output: path.join(project, 'budget.json') });
-    // The same holds for the default typeclass budget: an instance search outside a source
-    // scope is charged for the retained tracing and failed only under capture.
+    // An instance search outside a source scope is charged for the retained tracing too, and
+    // failed only under capture. Its default budget is raised, not lifted: a search that
+    // reaches it fails with an error elaboration recovers from, and need not end without one.
     const typeclass = path.join(project, 'Typeclass.lean');
     await fs.writeFile(typeclass, `import Lean
 open Lean Elab Tactic
@@ -69,7 +70,7 @@ elab "check_typeclass_budget " n:num : tactic => do
   let actual := Lean.Meta.synthInstance.maxHeartbeats.get (← getOptions)
   unless actual == n.getNat do throwError "The typeclass budget is {actual}."
 example : True := by
-  check_typeclass_budget 0
+  check_typeclass_budget 80000
   trivial
 set_option synthInstance.maxHeartbeats 300 in
 example : True := by
@@ -79,6 +80,24 @@ example : True := by
     await assert.rejects(runProcess(backend.leanExecutable, [typeclass], project, undefined, undefined, backend.env),
       /The typeclass budget is 20000/);
     await capture({ file: typeclass, extensionRoot, output: path.join(project, 'typeclass.json') });
-    console.log('PASS heartbeat: compact source timers preserve native internal-tracing fast path and explicit limits; only the default budgets are lifted.');
+    // A search that reaches its budget fails with an ordinary error. Inside `first` the next
+    // alternative recovers from it and the file builds, so the search must end under capture
+    // as well: with the default lifted it ran until the machine was out of memory.
+    const loop = `class Loop (n : Nat) : Prop where
+  holds : True
+instance [Loop (n + 1)] : Loop n := ⟨trivial⟩
+`;
+    const unrecovered = path.join(project, 'Unrecovered.lean'), recovered = path.join(project, 'Recovered.lean');
+    await fs.writeFile(unrecovered, loop + 'example : True := (inferInstance : Loop 0).holds\n');
+    await assert.rejects(runProcess(backend.leanExecutable, [unrecovered], project, undefined, undefined, backend.env),
+      /maximum number of heartbeats \(20000\)/);
+    await fs.writeFile(recovered, loop + `example : True := by
+  first
+    | exact (inferInstance : Loop 0).holds
+    | trivial
+`);
+    await runProcess(backend.leanExecutable, [recovered], project, undefined, undefined, backend.env);
+    await capture({ file: recovered, extensionRoot, output: path.join(project, 'recovered.json'), limits: { seconds: 120 } });
+    console.log('PASS heartbeat: compact source timers preserve native internal-tracing fast path and explicit limits; the default budget is lifted, the default typeclass budget raised and still finite.');
   } finally { await fs.rm(project, { recursive: true, force: true }); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
