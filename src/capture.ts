@@ -13,6 +13,8 @@ export interface CaptureOptions {
   thresholdMs?: number;
   lakePath?: string;
   signal?: AbortSignal;
+  /** Bounds for the capture process itself; the driver build is not bounded. */
+  limits?: ProcessLimits;
   onLog?: (text: string) => void;
   mode?: 'compact' | 'detailed';
 }
@@ -43,11 +45,33 @@ async function lakeExecutable(configured?: string): Promise<string> {
   throw new Error('Lake was not found. Install Lean through elan, or set leanSourceProfiler.lakePath.');
 }
 
-export async function runProcess(command: string, args: string[], cwd: string, signal?: AbortSignal, onLog?: (s: string) => void, env?: NodeJS.ProcessEnv, stdoutOnly=false): Promise<string> {
+/** Bounds for one process. A process that passes either is stopped with its children. */
+export interface ProcessLimits {
+  /** Wall-clock seconds. */
+  seconds?: number;
+  /** Anonymous resident memory of the process, in bytes. Enforced on Linux only. */
+  memoryBytes?: number;
+}
+/** A process was stopped because it passed a limit; `limit` says which. */
+export class ProcessLimitError extends Error {
+  constructor(message: string, readonly limit: 'time' | 'memory') { super(message); this.name = 'ProcessLimitError'; }
+}
+const MEMORY_POLL_MS = 500;
+
+/** Anonymous resident memory in bytes, or undefined where the kernel does not report it. */
+async function anonymousMemory(pid: number): Promise<number | undefined> {
+  try {
+    const match = /^RssAnon:\s+(\d+) kB$/m.exec(await fs.readFile(`/proc/${pid}/status`, 'utf8'));
+    return match ? Number(match[1]) * 1024 : undefined;
+  } catch { return undefined; } // exited, or not Linux
+}
+
+export async function runProcess(command: string, args: string[], cwd: string, signal?: AbortSignal, onLog?: (s: string) => void, env?: NodeJS.ProcessEnv, stdoutOnly=false, limits?: ProcessLimits): Promise<string> {
   if (signal?.aborted) throw new Error('Profile capture cancelled.');
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd, env, shell: false, detached: process.platform !== 'win32', windowsHide: true });
     let tail = '', stdout = '', settled = false, killTimer: NodeJS.Timeout | undefined;
+    let stopped: ProcessLimitError | undefined, timeLimit: NodeJS.Timeout | undefined, memoryPoll: NodeJS.Timeout | undefined;
     function kill(sig: NodeJS.Signals) {
       if (!child.pid) return;
       try { if (process.platform !== 'win32') process.kill(-child.pid, sig); else child.kill(sig); } catch { /* already exited */ }
@@ -56,12 +80,31 @@ export async function runProcess(command: string, args: string[], cwd: string, s
       kill('SIGTERM');
       killTimer = setTimeout(() => kill('SIGKILL'), 2000); killTimer.unref();
     };
+    // A process over a limit is not asked to stop: one that is out of memory may never answer.
+    const stop = (error: ProcessLimitError) => { if (!stopped) { stopped = error; kill('SIGKILL'); } };
     signal?.addEventListener('abort', abort, { once: true });
+    if (limits?.seconds !== undefined) {
+      const seconds = limits.seconds;
+      timeLimit = setTimeout(() => stop(new ProcessLimitError(`Stopped after ${seconds} seconds: over the time limit.`, 'time')), seconds * 1000);
+    }
+    if (limits?.memoryBytes !== undefined && process.platform === 'linux') {
+      const bytes = limits.memoryBytes;
+      let reading = false;
+      memoryPoll = setInterval(async () => {
+        if (reading || !child.pid) return;
+        reading = true;
+        const held = await anonymousMemory(child.pid);
+        reading = false;
+        if (held !== undefined && held > bytes) stop(new ProcessLimitError(`Stopped at ${(held / 2 ** 30).toFixed(1)} GiB of memory: over the limit of ${(bytes / 2 ** 30).toFixed(1)} GiB.`, 'memory'));
+      }, MEMORY_POLL_MS);
+    }
     const finish = (error?: Error) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener('abort', abort);
       if (killTimer) clearTimeout(killTimer);
+      if (timeLimit) clearTimeout(timeLimit);
+      if (memoryPoll) clearInterval(memoryPoll);
       if (error) reject(error); else resolve(stdoutOnly?stdout:tail);
     };
     const log = (chunk: Buffer) => {
@@ -71,6 +114,7 @@ export async function runProcess(command: string, args: string[], cwd: string, s
     child.on('error', error => finish(new Error(`Could not start ${command}: ${error.message}`)));
     child.on('close', code => {
       if (signal?.aborted) finish(new Error('Profile capture cancelled.'));
+      else if (stopped) finish(stopped);
       else if (code !== 0) finish(new Error(`Lean profile capture failed (exit ${code}).\n${tail.slice(-12000)}\nCheck that imports are built with lake build. This release is tested with Lean 4.34.0-rc2.`));
       else finish();
     });
@@ -111,7 +155,7 @@ export async function capture(options: CaptureOptions): Promise<Profile> {
   try {
     options.onLog?.(`Profiling ${file}\nProject: ${projectRoot}\nInternal threshold: ${threshold} ms\n`);
     const backend = await prepareBackend(projectRoot, lake, options.extensionRoot, options.signal, options.onLog);
-    await runProcess(backend.executable, [file, raw, String(threshold), mode], projectRoot, options.signal, options.onLog, backend.env);
+    await runProcess(backend.executable, [file, raw, String(threshold), mode], projectRoot, options.signal, options.onLog, backend.env, false, options.limits);
     const data = await readRecording(raw);
     const profile = normalizeProfile(data);
     if (profile.sourceFile !== file || profile.sourceText !== sourceBefore || await fs.readFile(file, 'utf8') !== sourceBefore) {

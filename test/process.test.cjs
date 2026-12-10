@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { runProcess, findProjectRoot, readProfile } = require('../out/capture.js');
+const { runProcess, findProjectRoot, readProfile, ProcessLimitError } = require('../out/capture.js');
 
 test('process arguments are literal, with no shell interpretation', async () => {
   const value = 'spaces $(echo should-not-run) `touch fake`';
@@ -22,6 +22,24 @@ test('capture cancellation terminates the process', async () => {
 test('pre-cancelled process is never started', async () => {
   const controller = new AbortController();controller.abort();
   await assert.rejects(runProcess('/does-not-exist',[],process.cwd(),controller.signal),/cancelled/);
+});
+const bounded = (script, limits) => runProcess(process.execPath,['-e',script],process.cwd(),undefined,undefined,undefined,false,limits);
+test('a process over its time limit is stopped and says so', async () => {
+  const started = Date.now();
+  await assert.rejects(bounded('setInterval(()=>{},1000)',{seconds:0.2}),
+    error => error instanceof ProcessLimitError && error.limit === 'time' && /Stopped after 0.2 seconds/.test(error.message));
+  assert.ok(Date.now() - started < 5000);
+});
+test('a process over its memory limit is stopped and says so', { skip: process.platform !== 'linux' }, async () => {
+  await assert.rejects(bounded('const held=Buffer.alloc(400*2**20,1);setInterval(()=>held[0],1000)',{memoryBytes:150*2**20}),
+    error => error instanceof ProcessLimitError && error.limit === 'memory' && /over the limit of 0.1 GiB/.test(error.message));
+});
+test('a process that ignores a request to stop is stopped at its limit all the same', async () => {
+  await assert.rejects(bounded('process.on("SIGTERM",()=>{});setInterval(()=>{},1000)',{seconds:0.3}),/over the time limit/);
+});
+test('a process within its limits finishes as usual and leaves no timer behind', async () => {
+  assert.equal(await bounded('process.stdout.write("ok")',{seconds:3600,memoryBytes:2**40}),'ok');
+  await assert.rejects(bounded('console.error("proof failed");process.exit(7)',{seconds:3600,memoryBytes:2**40}),/exit 7.*proof failed/s);
 });
 test('nearest nested Lake project wins over parent toolchain', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(),'lean-project-test-'));
