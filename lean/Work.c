@@ -14,7 +14,8 @@
 #include <unistd.h>
 #include <stdatomic.h>
 
-extern int unw_backtrace(void **, int);
+#define UNW_LOCAL_ONLY
+#include <libunwind.h>
 enum { DEPTH = 512, PERIOD_US = 10000 };
 static int fd;
 static _Atomic unsigned phase, active, broken;
@@ -37,22 +38,39 @@ static int find_lean(struct dl_phdr_info *info, size_t size, void *data) {
     return 1;
 }
 
-static void sample(int sig) {
+/* Start directly at the interrupted instruction. unw_backtrace's fast
+ * path can allocate a per-thread trace cache on its first signal, even
+ * when the thread was interrupted in the allocator itself. */
+static int collect(unw_context_t *context, uint32_t *record, unsigned stage) {
+    unw_cursor_t cursor;
+    int frames = 0, count = 1;
+    if (unw_init_local2(&cursor, context, UNW_INIT_SIGNAL_FRAME) >= 0) {
+        do {
+            unw_word_t pc;
+            if (unw_get_reg(&cursor, UNW_REG_IP, &pc) < 0) break;
+            if (base < pc && pc < end)
+                record[count++] = (uint32_t)(pc - base - (frames != 0));
+            ++frames;
+        } while (frames < DEPTH && unw_step(&cursor) > 0);
+    }
+    for (int lo = 1, hi = count - 1; lo < hi; ++lo, --hi) {
+        uint32_t temp = record[lo];
+        record[lo] = record[hi];
+        record[hi] = temp;
+    }
+    record[0] = stage | (frames == DEPTH ? 4 : 0) | ((uint32_t)count << 8);
+    return count;
+}
+
+static void sample(int sig, siginfo_t *info, void *context) {
+    (void)info;
     (void)sig;
     int saved = errno;
     active++;
     unsigned stage = phase;
     if (stage < 3) {
-        void *pcs[DEPTH];
         uint32_t record[DEPTH + 1];
-        int n = unw_backtrace(pcs, DEPTH);
-        record[0] = stage | (n == DEPTH ? 4 : 0);
-        int count = 1;
-        for (int i = n - 1; i >= 0; --i) {
-            uintptr_t pc = (uintptr_t)pcs[i];
-            if (base < pc && pc < end) record[count++] = (uint32_t)(pc - base - 1);
-        }
-        record[0] |= (uint32_t)count << 8;
+        int count = collect(context, record, stage);
         size_t bytes = count * sizeof(uint32_t);
         if (write(fd, record, bytes) != (ssize_t)bytes) broken = 1;
     }
@@ -65,9 +83,11 @@ void work_phase(uint32_t next) {
         check(dl_iterate_phdr(find_lean, NULL) && end > base && end - base < UINT32_MAX);
         fd = open(getenv("LSP_WORK_OUTPUT"), O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600);
         check(fd >= 0);
-        void *warm[8];
-        check(unw_backtrace(warm, 8) > 0);
-        struct sigaction action = {.sa_handler = sample, .sa_flags = SA_RESTART};
+        unw_context_t context;
+        unw_cursor_t cursor;
+        check(unw_getcontext(&context) == 0 && unw_init_local(&cursor, &context) == 0);
+        check(unw_step(&cursor) >= 0);
+        struct sigaction action = {.sa_sigaction = sample, .sa_flags = SA_RESTART | SA_SIGINFO};
         sigemptyset(&action.sa_mask);
         check(!sigaction(SIGPROF, &action, NULL));
         struct itimerval timer = {{0, PERIOD_US}, {0, PERIOD_US}};

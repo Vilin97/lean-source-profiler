@@ -34,6 +34,17 @@ async function main() {
   execFileSync('python3', ['scripts/export-whole-pool.py', output, path.join(directory, 'export')], { cwd: path.resolve(__dirname, '..'), stdio: 'inherit' });
   const manifest = JSON.parse(await fs.readFile(path.join(directory, 'export/manifest.json')));
   assert.equal(manifest.fileCount, 2);
+  if (process.env.LEAN_POOL_PROFILE_WORK === '1') {
+    assert.ok(manifest.work['data/work/index.json.gz'].bytes > 0);
+    const summary = JSON.parse(await fs.readFile(path.join(output, 'full/summaries/0.json')));
+    const phases = summary.work.cpu;
+    assert.deepEqual(phases.map(row => row.name), ['Header and plugins', 'Imports', 'Frontend']);
+    assert.ok(phases.some(row => row.cpuMs > 0));
+    for (const phase of phases) {
+      assert.equal(phase.stacks.reduce((sum, [,count]) => sum + count, 0), phase.samples);
+      assert.ok(phase.truncated <= phase.samples);
+    }
+  }
   assert.equal((await fs.readFile(path.join(directory, 'export/projects/example.yaml'), 'utf8')).startsWith('name: Example'), true);
   const expected = await inventory(repository, controller.signal);
   await fs.appendFile(path.join(output, 'raw/000000.leanprofile.json'), ' ');

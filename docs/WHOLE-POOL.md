@@ -134,7 +134,10 @@ chosen to exercise different projects. Their costs cannot estimate pool-wide
 shares. The next audited weekly publication replaces the preview.
 
 On Linux set `LEAN_POOL_PROFILE_WORK=1` before the first pass. Install a C
-compiler, GNU nm, libunwind.so.8 and a Lean shared library with symbols.
+compiler, GNU nm, libunwind.so.8 with development headers (libunwind-dev)
+and a Lean shared library with symbols. The collector walks the interrupted
+thread from the signal context with a local cursor. It avoids the per-thread
+fast backtrace cache, which could hang during a capture.
 `LEAN_POOL_PROFILE_JOBS` controls parallel captures per built project (1–4,
 default 1). The private failures.jsonl journal survives interruptions.
 Three consecutive build failures or a cluster of capture failures end the
