@@ -152,3 +152,11 @@ The work viewer stores the metric, focus, project, file and expanded path in
 the URL. Copy it to share a breakdown. Links follow the latest published
 snapshot. The CPU preview uses an earlier source revision, so direct source
 links are available only for files matching the main recording.
+
+For larger recordings, the publisher keeps file assets in an immutable
+parent commit so the deployed site fits the
+[Pages size limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+In that case the overview supplies `fileAssetCommit` and the manifest lists
+absolute asset URLs at that revision. Opening a file fetches its original
+gzip bytes from the profiler repository. Browsing project totals and the
+work profile requires only the Pages deployment.

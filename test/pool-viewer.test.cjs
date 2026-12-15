@@ -138,3 +138,15 @@ test('work viewer partitions only the visible level and focuses across distinct 
   assert.equal(focus.count,5);
   assert.equal(focus.owners.size,2);
 });
+
+test('large snapshots pin only file requests to a recording commit', () => {
+  const context = viewer(data);
+  context.URL = URL;
+  context.location = {href:'https://example.com/pool/'};
+  const url = vm.runInContext('snapshotUrl',context);
+  const commit = 'a'.repeat(40);
+  assert.equal(url('data/files/0.json.gz', commit).href,
+    'https://raw.githubusercontent.com/Vilin97/lean-source-profiler/'+commit+'/docs/pool/data/files/0.json.gz');
+  assert.equal(url('data/files/0.json.gz', '../').origin, 'https://example.com');
+  assert.equal(url('data/overview.json.gz', commit).origin, 'https://example.com');
+});

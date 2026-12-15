@@ -15,11 +15,17 @@ function formatValue(n){
 const weight=n=>n[metric]||0;
 const childrenOf=n=>metric==='lines'&&n.kind==='file'?[]:n.children;
 function element(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
+function snapshotUrl(asset,revision){
+  // Only file details may move to an immutable recording commit.
+  if(asset.startsWith('data/files/') && /^[a-f0-9]{40}$/.test(revision))
+    return new URL('https://raw.githubusercontent.com/Vilin97/lean-source-profiler/'+revision+'/docs/pool/'+asset);
+  return new URL(asset,location.href);
+}
 async function api(route){
   const request=new URL(route,'https://snapshot.invalid/');
   const asset=request.pathname==='/overview'?'data/overview.json.gz':request.pathname==='/file'&&/^\d+$/.test(request.searchParams.get('id')||'')?'data/files/'+request.searchParams.get('id')+'.json.gz':null;
   if(!asset)throw Error('Unknown snapshot request');
-  const response=await fetch(new URL(asset,location.href),{cache:'no-store'});
+  const response=await fetch(snapshotUrl(asset,overview?.fileAssetCommit),{cache:'no-store'});
   if(!response.ok)throw Error('Could not load '+asset+' ('+response.status+')');
   if(typeof DecompressionStream==='undefined')throw Error('Please use a current browser to open this compressed recording.');
   const decompressed=response.body.pipeThrough(new DecompressionStream('gzip'));
