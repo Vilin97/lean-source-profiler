@@ -87,6 +87,17 @@ function chooseProject(i) {
   loadFiles().catch(failed);
 }
 
+function saveSelection(cpu,project,file,focus) {
+  const url = new URL(location.href);
+  url.search = '';
+  if (cpu) url.searchParams.set('metric','cpu');
+  if (project>=0) url.searchParams.set('project',report.projects[project][0]);
+  if (project>=0 && file>=0) url.searchParams.set('file',files[file][0]);
+  if (focus) url.searchParams.set('focus',focus);
+  for (const name of trail) url.searchParams.append('step',name);
+  history.replaceState(null,'',url);
+}
+
 function render() {
   const cpu = $('metric').value !== 'wall';
   const project = Number($('project').value);
@@ -101,6 +112,14 @@ function render() {
   for (const entry of sorted(ranking)) focus.add(new Option(entry.name+' · '+time(entry.ms),entry.name));
   if (selected && !ranking.has(selected)) focus.add(new Option(selected+' · no samples',selected));
   focus.value = selected;
+  saveSelection(cpu,project,file,selected);
+  const link=$('source');
+  link.href='./';
+  link.textContent='← Browse source files';
+  if (project>=0 && file>=0 && !source.includes('preview')) {
+    link.href='./?path='+encodeURIComponent(files[file][0]);
+    link.textContent='← Open this file in the source profile';
+  }
   $('status').textContent = (source.includes('preview') ? 'CPU preview · selected files only · ' : '')+
     count.toLocaleString()+(count===1?' file · ':' files · ')+report.commit.slice(0,12)+' · '+report.completed.slice(0,10);
   $('method').textContent = cpu
@@ -146,9 +165,14 @@ function render() {
   more();
 }
 
-async function loadFiles() {
+async function loadFiles(requested) {
   const token=++revision, i=Number($('project').value);
   $('file').disabled=true;
+  $('focus').disabled=true;
+  $('rows').replaceChildren();
+  $('hot').replaceChildren();
+  $('trail').replaceChildren();
+  $('total').textContent='Loading…';
   $('file').replaceChildren(new Option('All files','-1'));
   if (i>=0) {
     const [commit, data]=await get(source+i+'.json.gz');
@@ -156,13 +180,16 @@ async function loadFiles() {
     if (commit!==report.commit) throw Error('Snapshot changed. Please reload.');
     files=data;
     files.forEach(([name],i)=>$('file').add(new Option(name,i)));
+    if (requested) $('file').value=files.findIndex(([name])=>name===requested);
     $('file').disabled=false;
   }
+  $('focus').disabled=false;
   render();
 }
 
-async function change(initial) {
+async function change(initial,selection) {
   const token=++revision;
+  document.querySelector('main').hidden=true;
   const preview=$('metric').value==='preview';
   const path=preview?'data/work/preview/':'data/work/';
   const data=initial || await get(path+'index.json.gz');
@@ -172,7 +199,16 @@ async function change(initial) {
   $('project').replaceChildren(new Option('All projects','-1'));
   report.projects.forEach(([name],i)=>$('project').add(new Option(name,i)));
   $('focus').replaceChildren(new Option('All work',''));
-  await loadFiles();
+  if (selection) {
+    const focus=selection.get('focus');
+    if (focus && data.keys.some(([,labels])=>labels.includes(focus))) {
+      $('focus').add(new Option(focus,focus,true,true));
+    }
+    $('project').value=report.projects.findIndex(([name])=>name===selection.get('project'));
+    trail=selection.getAll('step').slice(0,64);
+  }
+  await loadFiles(selection?.get('file'));
+  document.querySelector('main').hidden=false;
 }
 
 function failed(error) { $('status').textContent=error.message; }
@@ -185,7 +221,8 @@ async function start() {
   $('project').onchange=()=>{trail=[];loadFiles().catch(failed);};
   $('file').onchange=render;
   $('focus').onchange=()=>drill(0);
-  document.querySelector('main').hidden=false;
-  await change(data);
+  const selection=new URLSearchParams(location.search);
+  if (selection.get('metric')==='cpu' && $('metric').options.length>1) $('metric').selectedIndex=1;
+  await change($('metric').value==='preview'?null:data,selection);
 }
 start().catch(failed);

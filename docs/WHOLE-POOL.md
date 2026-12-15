@@ -147,3 +147,8 @@ attributed milliseconds. Both line weights equal that value. The viewer
 reconstructs the label from the stored source. Existing object-based
 recordings remain readable. The manifest also lists sizes and SHA256 hashes
 for the work index and project shards.
+
+The work viewer stores the metric, focus, project, file and expanded path in
+the URL. Copy it to share a breakdown. Links follow the latest published
+snapshot. The CPU preview uses an earlier source revision, so direct source
+links are available only for files matching the main recording.
