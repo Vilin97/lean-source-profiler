@@ -57,6 +57,18 @@ def write_compressed(path, value):
     return {"sha256": digest(compressed), "bytes": len(compressed)}
 
 
+def compact_lines(declarations):
+    """Store each timing once. The viewer derives labels from the audited source."""
+    for declaration in declarations:
+        anchors = []
+        for node in declaration["children"]:
+            if (node["kind"] != "line" or node["children"]
+                    or node["sourceValue"] != node["value"]):
+                raise ValueError("Unsupported line timing")
+            anchors.append([node["line"], node["value"]])
+        declaration["children"] = anchors
+
+
 def export_file(base, destination, entry, expected_source, report=None):
     source = read_json(base / "full" / "summaries" / f"{entry['id']}.json")
     assert source["path"] == entry["path"]
@@ -68,6 +80,9 @@ def export_file(base, destination, entry, expected_source, report=None):
     published = {key: value for key, value in source.items() if key in FILE_FIELDS}
     published["source"] = source["source"]
     published["children"] = source_nodes(source["children"], entry["path"])
+    if report is not None:
+        compact_lines(published["children"])
+        published["lineEncoding"] = "pairs-v1"
     asset = f"data/files/{entry['id']}.json.gz"
     metadata = write_compressed(destination / asset, published)
     lines = source["source"].count("\n") + int(bool(source["source"]) and not source["source"].endswith("\n"))
@@ -138,7 +153,13 @@ def main():
         "rawOperationTracesIncluded": False,
     }
     if inventory.get("workMode"):
-        manifest["includes"].extend(["work-wall", "work-cpu"])
+        manifest["includes"].extend(["work-wall", "work-cpu", "line-pairs-v1"])
+        manifest["work"] = {}
+        for path in sorted((destination / "data/work").glob("*.json.gz")):
+            content = path.read_bytes()
+            manifest["work"][path.relative_to(destination).as_posix()] = {
+                "bytes": len(content), "sha256": digest(content)
+            }
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (destination / "coverage.json").write_text(json.dumps(coverage, indent=2) + "\n")
     badge = {"schemaVersion": 1, "label": "source profile",
@@ -154,7 +175,8 @@ def main():
         shutil.copytree(repository / "LeanPool/projects", destination / "projects",
                         dirs_exist_ok=True)
     print(json.dumps({"result": "PASS", "files": len(files),
-                      "compressedBytes": sum(file["bytes"] for file in files) + overview["bytes"],
+                      "compressedBytes": sum(file["bytes"] for file in files) + overview["bytes"]
+                      + sum(item["bytes"] for item in manifest.get("work", {}).values()),
                       "sourceHashesVerified": len(files)}), flush=True)
 
 

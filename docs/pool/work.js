@@ -45,27 +45,36 @@ function add(map, name, ms, count) {
 }
 
 // Rows are terminal assignments. Charge each path to its ancestors once.
-function tree(keys, groups, metric, focus) {
+// Only allocate the visible level. A full recording can have millions
+// of (owner, path) pairs, while each level has only dozens of categories.
+function tree(keys, groups, metric, focus, trail) {
   const root = scope(focus || 'All work');
+  const current = trail.length ? scope(trail.at(-1)) : root;
+  const ranking = new Map();
   for (const [owner,rows] of groups) {
     for (const [key,ms,n] of rows) {
-      const [kind,path] = keys[key];
+      const [kind,names] = keys[key];
       if (kind !== metric) continue;
-      const names = path.split('/');
+      for (const label of names) add(ranking,label,ms,n);
       const start = focus ? names.indexOf(focus)+1 : 0;
       if (focus && !start) continue;
       root.ms += ms;
       root.count += n;
-      let current = root;
-      add(root.owners, owner, ms, n);
-      for (let i = start; i < names.length; i++) {
-        current = add(current.children,names[i],ms,n);
-        add(current.owners,owner,ms,n);
+      if (!trail.every((name,i)=>names[start+i]===name)) continue;
+      if (current !== root) {
+        current.ms += ms;
+        current.count += n;
       }
-      current.self += ms;
+      add(current.owners, owner, ms, n);
+      const index = start + trail.length;
+      if (index === names.length) current.self += ms;
+      else {
+        const child = add(current.children, names[index], ms, n);
+        if (index+1 === names.length) child.self += ms;
+      }
     }
   }
-  return root;
+  return {root,current,ranking};
 }
 
 function drill(index) {
@@ -85,15 +94,8 @@ function render() {
   const groups = project < 0 ? report.projects : file < 0 ? files : [files[file]];
   const count = project < 0 ? groups.reduce((n,r)=>n+r[3],0) : groups.length;
   const kind = cpu?'cpu':'wall';
-  const root = tree(report.keys,groups,kind,$('focus').value);
-  const ranking = new Map();
-  for (const [,rows] of groups) for (const [id,ms,n] of rows) {
-    const [type,key] = report.keys[id];
-    if (type !== kind) continue;
-    const labels = key.split('/');
-    for (const label of new Set(labels)) add(ranking,label,ms,n);
-    ranking.get(labels.at(-1)).self += ms;
-  }
+  const {root,current,ranking} = tree(report.keys,groups,kind,$('focus').value,trail);
+  if (trail.length && !current.ms) return drill(trail.length-1);
   const focus = $('focus'), selected = focus.value;
   focus.replaceChildren(new Option('All work',''));
   for (const entry of sorted(ranking)) focus.add(new Option(entry.name+' · '+time(entry.ms),entry.name));
@@ -106,14 +108,9 @@ function render() {
     : 'Elapsed time across files. Imports include reading the header. The frontend is partitioned by the deepest retained operation on each active thread.';
   const crumbs = $('trail');
   crumbs.replaceChildren();
-  let current = root;
-  for (let i=0;i<=trail.length;i++) {
-    if (i) {
-      current = current.children.get(trail[i-1]);
-      if (!current) return drill(i-1);
-      crumbs.append('›');
-    }
-    const link = element('button',current.name);
+  for (const [i,name] of [root.name,...trail].entries()) {
+    if (i) crumbs.append('›');
+    const link=element('button',name);
     link.onclick = () => drill(i);
     crumbs.append(link);
   }
@@ -164,12 +161,13 @@ async function loadFiles() {
   render();
 }
 
-async function change() {
+async function change(initial) {
   const token=++revision;
   const preview=$('metric').value==='preview';
   const path=preview?'data/work/preview/':'data/work/';
-  const data=await get(path+'index.json.gz');
+  const data=initial || await get(path+'index.json.gz');
   if (token!==revision) return;
+  for (const key of data.keys) key[1]=key[1].split('/');
   source=path; report=data; trail=[];
   $('project').replaceChildren(new Option('All projects','-1'));
   report.projects.forEach(([name],i)=>$('project').add(new Option(name,i)));
@@ -188,6 +186,6 @@ async function start() {
   $('file').onchange=render;
   $('focus').onchange=()=>drill(0);
   document.querySelector('main').hidden=false;
-  await change();
+  await change(data);
 }
 start().catch(failed);

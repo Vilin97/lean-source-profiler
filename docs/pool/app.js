@@ -60,7 +60,15 @@ async function loadFile(file){
   if(file.loaded)return;
   let data=loaded.get(file.id);if(!data){data=await api('file?id='+encodeURIComponent(file.id));loaded.set(file.id,data);}
   if(data.path!==file.path)throw Error('The snapshot changed. Reload the snapshot to continue.');
-  file.source=data.source;file.children=data.children.map(d=>({...d,parent:file,file,children:d.children.map(line=>({...line,file}))}));
+  file.source=data.source;
+  const lines=data.lineEncoding==='pairs-v1'?data.source.split(/\r?\n/):null;
+  function anchor(entry){
+    if(!lines)return {...entry,file};
+    const [line,value]=entry;
+    const name='L'+line+'  '+(lines[line-1]||'').trim().slice(0,120);
+    return {name,kind:'line',line,value,sourceValue:value,children:[],file};
+  }
+  file.children=data.children.map(d=>({...d,parent:file,file,children:d.children.map(anchor)}));
   for(const d of file.children)for(const line of d.children)line.parent=d;
   file.loaded=true;
 }

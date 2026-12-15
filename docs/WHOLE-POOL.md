@@ -140,3 +140,10 @@ default 1). The private failures.jsonl journal survives interruptions.
 Three consecutive build failures or a cluster of capture failures end the
 pass early so the runner can repair dependencies. The normal coverage and
 publication checks still apply.
+
+Work-enabled snapshots use `lineEncoding: "pairs-v1"` in each file asset.
+A declaration's line children are pairs of one-based line number and original
+attributed milliseconds. Both line weights equal that value. The viewer
+reconstructs the label from the stored source. Existing object-based
+recordings remain readable. The manifest also lists sizes and SHA256 hashes
+for the work index and project shards.

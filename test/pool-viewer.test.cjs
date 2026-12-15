@@ -105,3 +105,36 @@ test('switching a declaration to LOC and reloading a line link selects its file'
   await vm.runInContext('initialSelection(sequence)', context);
   assert.equal(vm.runInContext('current===file', context), true);
 });
+
+test('line pairs restore labels, timing and drill-down links alongside legacy files', async () => {
+  for (const packed of [true,false]) {
+    const context = viewer(data);
+    const anchor = {name:'L2  example', kind:'line', line:2, value:1.125, sourceValue:1.125, children:[]};
+    context.asset = {path:'LeanPool/Example/Sub/A.lean',source:'-- comment\r\n  example  \r\n',
+      lineEncoding:packed?'pairs-v1':undefined,children:[{name:'a',kind:'declaration',children:packed?[[2,1.125]]:[anchor]}]};
+    await vm.runInContext('api=async()=>asset;file=findFile(asset.path);loadFile(file)', context);
+    assert.equal(vm.runInContext('file.children[0].children[0].parent===file.children[0]',context),true);
+    assert.equal(vm.runInContext('file.children[0].children[0].file===file',context),true);
+    const {file,parent,...line}=vm.runInContext('file.children[0].children[0]',context);
+    assert.deepEqual(JSON.parse(JSON.stringify(line)),anchor);
+  }
+});
+
+test('work viewer partitions only the visible level and focuses across distinct callers', () => {
+  const context = vm.createContext({});
+  const script = fs.readFileSync(path.join(__dirname, '../docs/pool/work.js'), 'utf8').split('start().catch')[0];
+  vm.runInContext(script,context);
+  const keys = [['cpu',['A','B','C']],['cpu',['A','B']],['cpu',['D','B','C']],['wall',['A']]];
+  const groups = [['X',[[0,2,1],[1,4,2],[3,30,0]]],['Y',[[2,8,4]]]];
+  const {root,current,ranking} = context.tree(keys,groups,'cpu','',['A','B']);
+  assert.equal(root.ms,14);
+  assert.equal(current.ms,6);
+  assert.equal(current.self,4);
+  assert.equal(current.children.get('C').self,2);
+  assert.equal(ranking.get('B').ms,14);
+  assert.equal(current.owners.size,1);
+  const focus = context.tree(keys,groups,'cpu','B',['C']).current;
+  assert.equal(focus.ms,10);
+  assert.equal(focus.count,5);
+  assert.equal(focus.owners.size,2);
+});
