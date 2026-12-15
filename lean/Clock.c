@@ -23,3 +23,25 @@ LEAN_EXPORT lean_obj_res lsp_raw_nanos_now(lean_obj_arg world) {
     return lean_io_mono_nanos_now(world);
 }
 #endif
+
+/* Only the weekly Linux collector supplies this optional sampler. Keep POSIX
+ * headers and libunwind out of the portable driver and leanc's sysroot. */
+LEAN_EXPORT lean_obj_res lsp_phase(uint32_t phase, lean_obj_arg world) {
+    (void)world;
+#if defined(__linux__) && __SIZEOF_LONG__ == 8
+    extern char *getenv(const char *);
+    extern void *dlopen(const char *, int);
+    extern void *dlsym(void *, const char *);
+    static void (*mark)(uint32_t);
+    if (!phase) {
+        const char *library = getenv("LSP_WORK_LIBRARY");
+        if (library && *library) {
+            void *handle = dlopen(library, 2);
+            if (!handle || !(mark = dlsym(handle, "work_phase")))
+                lean_internal_panic("Cannot load the work sampler");
+        }
+    }
+    if (mark) mark(phase);
+#endif
+    return lean_box(0);
+}

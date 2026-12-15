@@ -7,6 +7,7 @@ test/results/
 *.ilean
 *.c
 !lean/Clock.c
+!lean/Work.c
 .DS_Store
 .lake/
 .leanprofiles/

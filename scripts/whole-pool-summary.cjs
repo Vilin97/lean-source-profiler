@@ -96,11 +96,11 @@ class ScopeHeap {
   }
 }
 
-function allocateSourceTime(profile) {
+function allocateSourceTime(profile, frontendStart) {
   const depth = depths(profile.nodes), boundaries = [], allocation = new Map();
   profile.nodes.forEach((node, order) => {
-    if (node.source?.file !== profile.sourceFile) return;
-    const start = Math.max(0, node.startMs), end = Math.min(profile.elapsedMs, node.startMs + node.durationMs);
+    if (frontendStart === undefined && node.source?.file !== profile.sourceFile) return;
+    const start = Math.max(frontendStart ?? 0, node.startMs), end = Math.min(profile.elapsedMs, node.startMs + node.durationMs);
     if (end <= start) return;
     const scope = { node, order, depth: depth.get(node.id), thread: node.thread || 'main' };
     boundaries.push({ time: start, start: true, scope }, { time: end, start: false, scope });

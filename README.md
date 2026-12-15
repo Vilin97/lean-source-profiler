@@ -11,8 +11,12 @@ Captures now default to **source-focused compact mode**. The driver is compiled 
 [**Explore the whole LeanPool profile**](https://vilin97.github.io/lean-source-profiler/pool/)
 Updated weekly on an Azure VM, with a flame-like explorer from projects to folders, files, declarations, and individual source lines. New snapshots are published only after every inventoried module passes its native build, capture and final coverage audit. Long captures checkpoint completed files and resume after interruption. [Dataset, timing definitions, and provenance](docs/WHOLE-POOL.md).
 
+[**Explore LeanPool by type of work**](https://vilin97.github.io/lean-source-profiler/pool/work.html) · Inspect nested elapsed costs and sampled CPU paths, then locate the projects and files behind each operation.
+
 [**Explore Mathlib's Radar benchmarks**](https://vilin97.github.io/lean-source-profiler/mathlib/)
 All **8,556 Mathlib files**, with the same flame explorer from folders to files, weighted by CPU instructions or source line count. [Dataset and measurement limits](docs/MATHLIB-RADAR.md). [Measured LeanPool timing repeatability](docs/REPEATABILITY.md).
+
+[**Explore LeanPool by type of work**](https://vilin97.github.io/lean-source-profiler/pool/work.html) · Inspect nested elapsed costs and sampled CPU paths, then locate the projects and files behind each operation.
 
 [**Explore Mathlib's complete source profile**](https://vilin97.github.io/lean-source-profiler/mathlib-source/)
 All **8,556 files** in **33 groups**, with descent through folders, files, declarations, and source lines. The capture took **21 hours 56 minutes elapsed** and passed a fresh audit of every recording. [Coverage, provenance, timing definitions, and clock caveat](docs/MATHLIB-SOURCE.md).

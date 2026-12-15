@@ -103,3 +103,40 @@ on the VM. Original source headers, LeanPool's license, notices and project
 registry are retained; the profiler's MIT license does not replace their
 licenses or attribution. The viewer fetches fresh snapshots and clears cached
 file summaries when reloading.
+
+## Work inside Lean
+
+[Explore by type of work](pool/work.html). Select a project or file, or focus on
+an operation across callers. The times in the focus menu include descendants
+and can overlap. Within one scope, the child rows and self partition the parent.
+
+The elapsed view splits each compact frontend clock at the end of imports.
+Overlapping threads share each interval equally. The deepest retained scope on
+each thread receives its share. Compact mode omits most internal operations,
+so elapsed times for typeclass search and similar operations are incomplete.
+The first dataset uses the 47,897 audited compact recordings of December 1,
+with raw and source hashes verified.
+
+The CPU view measures process CPU across threads at the header, import and
+frontend boundaries. SIGPROF samples native stacks at a nominal 100 Hz of
+process CPU time. GNU nm resolves Lean shared-library offsets locally. Only
+category paths, times, counts and truncation totals are exported. Sample
+proportions divide each phase's measured CPU. A phase with no samples retains
+its measured time. Each path keeps the first appearance of each category in
+caller order. Inlining, signal delivery across threads, missing symbols, stack
+truncation at 512 frames and profiling overhead limit attribution. Samples do
+not measure invocation counts. Lake builds, startup, setup loading, JSON export
+and time waiting on IO are outside the CPU measurement.
+
+The first CPU preview covers 11 selected files from LeanPool commit
+`92a066c86746`, including previously incomplete captures. The files were
+chosen to exercise different projects. Their costs cannot estimate pool-wide
+shares. The next audited weekly publication replaces the preview.
+
+On Linux set `LEAN_POOL_PROFILE_WORK=1` before the first pass. Install a C
+compiler, GNU nm, libunwind.so.8 and a Lean shared library with symbols.
+`LEAN_POOL_PROFILE_JOBS` controls parallel captures per built project (1–4,
+default 1). The private failures.jsonl journal survives interruptions.
+Three consecutive build failures or a cluster of capture failures end the
+pass early so the runner can repair dependencies. The normal coverage and
+publication checks still apply.

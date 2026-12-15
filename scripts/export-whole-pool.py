@@ -57,11 +57,14 @@ def write_compressed(path, value):
     return {"sha256": digest(compressed), "bytes": len(compressed)}
 
 
-def export_file(base, destination, entry, expected_source):
+def export_file(base, destination, entry, expected_source, report=None):
     source = read_json(base / "full" / "summaries" / f"{entry['id']}.json")
     assert source["path"] == entry["path"]
     source_hash = digest(source["source"].encode("utf-8"))
     assert source_hash == expected_source["sha256"], entry["path"]
+    if report is not None:
+        report.add(entry["path"].split("/")[1].removesuffix(".lean"), entry["path"],
+                   source["work"], source["value"])
     published = {key: value for key, value in source.items() if key in FILE_FIELDS}
     published["source"] = source["source"]
     published["children"] = source_nodes(source["children"], entry["path"])
@@ -90,11 +93,17 @@ def export_dataset(base, destination):
     assert all(entry["error"] in PUBLIC_ERRORS for entry in failed)
     assert all(file["error"] in PUBLIC_ERRORS for file in coverage.get("failedFiles", []))
     assert set(overview["files"]) == {entry["path"] for entry in captured}
+    report = None
+    if inventory.get("workMode"):
+        from work_report import WorkReport
+        report = WorkReport()
     manifests = []
     for entry in captured:
-        manifests.append(export_file(base, destination, entry, expected[entry["path"]]))
+        manifests.append(export_file(base, destination, entry, expected[entry["path"]], report))
         if len(manifests) % 500 == 0:
             print(json.dumps({"exported": len(manifests), "total": len(captured)}), flush=True)
+    if report is not None:
+        report.write(destination, inventory["commit"], session["completedAt"])
     public_session = {key: value for key, value in session.items() if key in SESSION_FIELDS}
     public_session["files"] = [
         {"id": entry["id"], "path": entry["path"], "status": entry["status"],
@@ -128,6 +137,8 @@ def main():
         "includes": ["projects", "folders", "files", "declarations", "source-lines"],
         "rawOperationTracesIncluded": False,
     }
+    if inventory.get("workMode"):
+        manifest["includes"].extend(["work-wall", "work-cpu"])
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (destination / "coverage.json").write_text(json.dumps(coverage, indent=2) + "\n")
     badge = {"schemaVersion": 1, "label": "source profile",

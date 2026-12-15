@@ -19,6 +19,8 @@ def believerTrustLevel (_ : Unit) : UInt32 := 0
 this external declaration and are never advertised as raw calibration. -/
 @[extern "lsp_raw_nanos_now"] def rawNanosNow : BaseIO Nat := IO.monoNanosNow
 
+@[extern "lsp_phase"] def markPhase (_ : UInt32) : BaseIO Unit := pure ()
+
 structure ClockMapping where
   startTime : Float
   rawStartTime : Float
@@ -488,11 +490,13 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
     |>.setBool `trace.Meta.isDefEq.delta.unfoldLeftRight (!sourceOnly)
     |>.set `trace.profiler.output "__source_profiler_retained__"
   let opts := if mode == "baseline" then baseOpts else tracedOpts
+  if native then markPhase 0
   let startTime := (← IO.monoNanosNow).toFloat / 1000000000
   let rawStart ← if calibrated then rawNanosNow else IO.monoNanosNow
   if let some setup := setup? then setup.dynlibs.forM Lean.loadDynlib
   let (headerSyntax, parserState, messages) ← Parser.parseHeader inputCtx
   let header : HeaderSyntax := ⟨headerSyntax⟩
+  if native then markPhase 1
   let (env, messages) ← processHeaderCore header.startPos
     (setup?.bind (·.imports?) |>.getD header.imports)
     (setup?.any (·.isModule) || header.isModule) opts messages inputCtx
@@ -502,6 +506,7 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
     (arts := setup?.map (·.importArts) |>.getD {}) (headerStx? := some header)
   let importTime := (← IO.monoNanosNow).toFloat / 1000000000
   let rawImport ← if calibrated then rawNanosNow else IO.monoNanosNow
+  if native then markPhase 2
   -- The incremental command snapshot tree does not retain header/import diagnostics.
   -- Report them here and stop before trying to elaborate against an empty environment.
   for message in messages.toList do
@@ -516,6 +521,7 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
   let _ ← IO.wait result.commandState.env.checked
   let stopTime := (← IO.monoNanosNow).toFloat / 1000000000
   let rawStop ← if calibrated then rawNanosNow else IO.monoNanosNow
+  if native then markPhase 3
   let mapping : ClockMapping := {
     startTime, importTime, stopTime
     rawStartTime := rawStart.toFloat / 1000000000

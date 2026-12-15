@@ -15,6 +15,7 @@ export interface CaptureOptions {
   signal?: AbortSignal;
   /** Bounds for the capture process itself; the driver build is not bounded. */
   limits?: ProcessLimits;
+  workSampler?: {library: string; output: string};
   onLog?: (text: string) => void;
   mode?: 'compact' | 'detailed';
 }
@@ -155,7 +156,14 @@ export async function capture(options: CaptureOptions): Promise<Profile> {
   try {
     options.onLog?.(`Profiling ${file}\nProject: ${projectRoot}\nInternal threshold: ${threshold} ms\n`);
     const backend = await prepareBackend(projectRoot, lake, options.extensionRoot, options.signal, options.onLog);
-    await runProcess(backend.executable, [file, raw, String(threshold), mode], projectRoot, options.signal, options.onLog, backend.env, false, options.limits);
+    const env = {...backend.env};
+    delete env.LSP_WORK_LIBRARY;
+    delete env.LSP_WORK_OUTPUT;
+    if (options.workSampler) {
+      env.LSP_WORK_LIBRARY = options.workSampler.library;
+      env.LSP_WORK_OUTPUT = options.workSampler.output;
+    }
+    await runProcess(backend.executable, [file, raw, String(threshold), mode], projectRoot, options.signal, options.onLog, env, false, options.limits);
     const data = await readRecording(raw);
     const profile = normalizeProfile(data);
     if (profile.sourceFile !== file || profile.sourceText !== sourceBefore || await fs.readFile(file, 'utf8') !== sourceBefore) {
