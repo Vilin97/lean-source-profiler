@@ -106,7 +106,7 @@ file summaries when reloading.
 
 ## Work inside Lean
 
-[Explore by type of work](pool/work.html). Select a project or file, or focus on
+Select [Type of work](pool/?view=work) in the weekly explorer. Switching views carries the selected project or file between source and work breakdowns from the same snapshot. Select a project or file, or focus on
 an operation across callers. The times in the focus menu include descendants
 and can overlap. Within one scope, the child rows and self partition the parent.
 

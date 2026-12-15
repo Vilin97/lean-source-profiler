@@ -150,3 +150,34 @@ test('large snapshots pin only file requests to a recording commit', () => {
   assert.equal(url('data/files/0.json.gz', '../').origin, 'https://example.com');
   assert.equal(url('data/overview.json.gz', commit).origin, 'https://example.com');
 });
+
+test('weekly profile carries a project and file between source and work views', async () => {
+  const context = viewer(data);
+  context.URLSearchParams = URLSearchParams;
+  context.location = {search:'?project=Example'};
+  vm.runInContext('render=()=>{}',context);
+  await vm.runInContext('initialSelection(sequence)',context);
+  assert.equal(vm.runInContext('current.name',context),'Example');
+  assert.equal(vm.runInContext('workLink(current)',context),'./?view=work&project=Example');
+  const file = vm.runInContext('findFile("LeanPool/Example/Sub/A.lean")',context);
+  const query = new URLSearchParams(context.workLink({kind:'line',parent:file,file}).split('?')[1]);
+  assert.equal(query.get('project'),'Example');
+  assert.equal(query.get('file'),file.path);
+  assert.equal(vm.runInContext('workLink(root)',context),'./?view=work');
+});
+
+test('weekly explorer contains both views and keeps legacy work bookmarks', () => {
+  const html=fs.readFileSync(path.join(__dirname,'../docs/pool/index.html'),'utf8');
+  const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),match=>match[1]);
+  assert.equal(ids.length,new Set(ids).size);
+  for(const id of ['source-view','work-view','flame','focus','rows','hot']) assert.ok(ids.includes(id));
+  const old=fs.readFileSync(path.join(__dirname,'../docs/pool/work.html'),'utf8');
+  const target=new URL('https://example.test/pool/work.html?focus=Type&step=A&step=B');
+  let redirected;
+  vm.runInNewContext(old.split('<script>')[1].split('</script>')[0],{URL,location:{
+    href:target.href,search:target.search,replace:url=>{redirected=url;}
+  }});
+  assert.equal(redirected.pathname,'/pool/');
+  assert.equal(redirected.searchParams.get('view'),'work');
+  assert.deepEqual(redirected.searchParams.getAll('step'),['A','B']);
+});

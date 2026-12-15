@@ -1,8 +1,49 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Whole LeanPool · Source profile</title><link rel="stylesheet" href="style.css"><script src="app.js?v=snapshot-2" defer></script><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23166a94%22%20d%3D%22M2%2022h28v8H2zM2%2012h18v8H2zM22%2012h8v8h-8zM2%202h10v8H2zM14%202h6v8h-6z%22%2F%3E%3C%2Fsvg%3E"></head>
-<body><header><div class="eyebrow">LEANPOOL / SOURCE PROFILER</div><h1>Whole-pool source profile</h1><p><a href="work.html">Explore by type of work →</a></p><p id="progress" role="status">Reading the recording…</p></header>
-<main><div class="toolbar"><label>Width measures <select id="metric"><option value="sourceValue">Source-attributed time</option><option value="lines">LOC</option></select></label><button id="refresh">Reload snapshot</button></div>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Whole LeanPool · Source profile</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="work.css?v=combined-1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23166a94%22%20d%3D%22M2%2022h28v8H2zM2%2012h18v8H2zM22%2012h8v8h-8zM2%202h10v8H2zM14%202h6v8h-6z%22%2F%3E%3C%2Fsvg%3E"></head>
+<body><header><div class="eyebrow">LEANPOOL / SOURCE PROFILER</div><h1>Whole-pool profile</h1>
+<nav class="views" aria-label="Profile view">
+<a id="source" href="./">Source files</a>
+<a id="work" href="./?view=work">Type of work</a>
+</nav><p id="progress" role="status">Reading the recording…</p></header>
+<main><div id="source-view" hidden><div class="toolbar"><label>Width measures <select id="metric"><option value="sourceValue">Source-attributed time</option><option value="lines">LOC</option></select></label><button id="refresh">Reload snapshot</button></div>
 <p id="method" class="method">Widths partition elapsed time without counting overlapping events twice. Concurrent source threads share overlapping time equally; the deepest active event in each thread is assigned to its source start line. This is an attribution view, not CPU sampling or an independent timer for each line.</p>
 <nav id="breadcrumbs" aria-label="Drill-down location"></nav><div id="selection"></div><div id="flame" aria-label="Drill-down flame graph"></div><p id="graph-note" class="muted"></p>
 <div class="lower"><section><h2 id="children-title">Projects</h2><label class="search">Find in this level <input id="search" type="search" placeholder="Name or path"></label><div id="children"></div></section><section id="detail"><h2>Explore the pool</h2><p>Choose a project, folder, file, declaration, then a source line. Small bars remain available in the list.</p><div id="coverage"></div></section></div>
-<footer id="provenance"></footer></main><div id="tooltip" role="tooltip" hidden></div></body></html>
+<footer id="provenance"></footer></div>
+<div id="work-view" hidden>
+<div class="controls">
+<label>Measurement<select id="work-metric"></select></label>
+<label>Project<select id="project"></select></label>
+<label>File<select id="file" disabled></select></label>
+<label>Focus across callers<select id="focus"></select></label>
+</div>
+<p id="work-method" class="method"></p>
+<nav id="trail" aria-label="Work path"></nav>
+<div id="total"></div>
+<div class="work-grid">
+<section><h2>Work inside this scope</h2>
+<p class="muted">Select a row to see its children. Each bar shows a share of the selected scope.</p>
+<div id="rows"></div></section>
+<section><h2 id="hot-title">Largest contributors</h2>
+<div id="hot"></div></section>
+</div>
+<details><summary>How to read these measurements</summary>
+<p>Elapsed time sums each file’s frontend duration, including header parsing and imports. Overlapping traced threads share an interval equally. Each thread’s deepest retained scope receives its share. Async tasks can start their own trees. Time outside retained scopes stays separate.</p>
+<p>CPU time measures the capture process across its threads. The header, imports and frontend phases have independent CPU clock readings. Within each phase, native stacks sampled at a nominal 10 ms of CPU time divide that phase’s cost. A sample is an observation, not a call count. Small sample counts are noisy. Parallel threads, signal delivery, stack unwinding and instrumentation can bias the estimates.</p>
+<p>Stack labels come from recognized Lean functions, including the kernel and elaborator. The tree keeps the first occurrence of each work category on a path. Repeated, inlined, unrecognized and optimized-away frames can hide intermediate calls. Self is time without a more specific retained child. Truncated stacks lack some outer callers. No samples means a measured phase with no internal attribution.</p>
+<p>Focus across callers includes each matching path once, regardless of who called the operation. Different focus totals can overlap. Add siblings only within a single tree. Times are sums across recordings, not elapsed time for a parallel build.</p></details>
+</div></main><div id="tooltip" role="tooltip" hidden></div><script type="module">
+const work=new URLSearchParams(location.search).get('view')==='work';
+const view=work?'work':'source';
+const active=document.getElementById(view);
+active.setAttribute('aria-current','page');
+document.title=active.textContent+' · LeanPool · Lean Source Profiler';
+document.getElementById(view+'-view').hidden=false;
+try {
+  if (work) await import('./work.js?v=combined-1');
+  else await import('./app.js?v=combined-1');
+} catch {
+  document.getElementById('progress').textContent='Could not load the profiler. Please reload the page.';
+}
+</script>
+</body></html>

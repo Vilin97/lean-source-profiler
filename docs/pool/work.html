@@ -1,34 +1,10 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LeanPool · Work profile</title>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="work.css">
-<script src="work.js?v=links-1" defer></script>
-</head><body>
-<header><div class="eyebrow">LEANPOOL / SOURCE PROFILER</div>
-<h1>Where Lean spends time</h1>
-<a id="source" href="./">← Browse source files</a>
-<p id="status" role="status">Reading the recording…</p></header>
-<main hidden>
-<div class="controls">
-<label>Measurement<select id="metric"></select></label>
-<label>Project<select id="project"></select></label>
-<label>File<select id="file" disabled></select></label>
-<label>Focus across callers<select id="focus"></select></label>
-</div>
-<p id="method" class="method"></p>
-<nav id="trail" aria-label="Work path"></nav>
-<div id="total"></div>
-<div class="work-grid">
-<section><h2>Work inside this scope</h2>
-<p class="muted">Select a row to see its children. Each bar shows a share of the selected scope.</p>
-<div id="rows"></div></section>
-<section><h2 id="hot-title">Largest contributors</h2>
-<div id="hot"></div></section>
-</div>
-<details><summary>How to read these measurements</summary>
-<p>Elapsed time sums each file’s frontend duration, including header parsing and imports. Overlapping traced threads share an interval equally. Each thread’s deepest retained scope receives its share. Async tasks can start their own trees. Time outside retained scopes stays separate.</p>
-<p>CPU time measures the capture process across its threads. The header, imports and frontend phases have independent CPU clock readings. Within each phase, native stacks sampled at a nominal 10 ms of CPU time divide that phase’s cost. A sample is an observation, not a call count. Small sample counts are noisy. Parallel threads, signal delivery, stack unwinding and instrumentation can bias the estimates.</p>
-<p>Stack labels come from recognized Lean functions, including the kernel and elaborator. The tree keeps the first occurrence of each work category on a path. Repeated, inlined, unrecognized and optimized-away frames can hide intermediate calls. Self is time without a more specific retained child. Truncated stacks lack some outer callers. No samples means a measured phase with no internal attribution.</p>
-<p>Focus across callers includes each matching path once, regardless of who called the operation. Different focus totals can overlap. Add siblings only within a single tree. Times are sums across recordings, not elapsed time for a parallel build.</p></details>
-</main></body></html>
+<html lang="en"><head><meta charset="utf-8"><title>LeanPool · Type of work</title>
+<link rel="canonical" href="./?view=work">
+<script>
+const target=new URL('./',location.href);
+target.search=location.search;
+target.searchParams.set('view','work');
+location.replace(target);
+</script>
+</head><body><a href="./?view=work">Open Type of work in the LeanPool profile</a></body></html>

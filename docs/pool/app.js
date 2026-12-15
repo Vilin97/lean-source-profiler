@@ -104,7 +104,17 @@ function renderList(){
   if(!children.length)list.append(element('p',metric==='lines'&&current.kind==='file'?'LOC counts the whole file. Switch to source-attributed time to explore declaration and line timings.':radar()?'Radar provides whole-file measurements; declarations and individual lines were not timed.':current.kind==='line'?'Selected source line.':current.kind==='project'?'This project is queued for capture.':'No child entries for this selection.','muted'));
   $('children-title').textContent=current.kind==='pool'?(radar()?'Folders and root files':'Projects'):current.kind==='file'?(radar()||metric==='lines'?'File measurements':'Declarations'):current.kind==='declaration'?'Source lines':'Within '+current.name;
 }
+function workLink(node){
+  const query=new URLSearchParams({view:'work'});
+  const project=ancestry(node).find(item=>item.kind==='project');
+  const file=sourceFile(node);
+  if(project)query.set('project',project.name);
+  if(file)query.set('file',file.path);
+  return './?'+query;
+}
 function render(){
+  const work=$('work');
+  if(work && !radar())work.href=workLink(current);
   if($('method'))$('method').textContent=metric==='lines'?'LOC counts physical source lines, including blank lines and comments. A final newline does not add an extra line. Folder and project widths sum their files; counts stop at files.':'Widths partition elapsed time without counting overlapping events twice. Concurrent source threads share overlapping time equally; the deepest active event in each thread is assigned to its source start line. This is an attribution view, not CPU sampling or an independent timer for each line.';
   $('tooltip').hidden=true;const breadcrumbs=$('breadcrumbs');breadcrumbs.replaceChildren();
   ancestry(current).forEach((node,i)=>{if(i)breadcrumbs.append(element('span','/'));const b=element('button',node.name);b.onclick=()=>navigate(node);breadcrumbs.append(b);});
@@ -117,7 +127,15 @@ function findFile(path){
 }
 async function initialSelection(request){
   const parameters=new URLSearchParams(location.search),path=parameters.get('path');
-  if(!path)return;
+  if(!path){
+    const name=parameters.get('project');
+    if(name && !radar()){
+      const project=root.children.find(item=>item.kind==='project' && item.name===name);
+      if(!project)throw Error('Project is absent from this snapshot: '+name);
+      current=project;render();
+    }
+    return;
+  }
   const file=findFile(path);if(!file)throw Error('File is absent from this snapshot: '+path);
   if(!radar())await loadFile(file);if(request!==sequence)return;
   let selected=file;const sourceLine=parameters.get('line');

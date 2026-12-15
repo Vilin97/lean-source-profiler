@@ -89,17 +89,18 @@ function chooseProject(i) {
 
 function saveSelection(cpu,project,file,focus) {
   const url = new URL(location.href);
-  url.search = '';
+  url.search = '?view=work';
   if (cpu) url.searchParams.set('metric','cpu');
   if (project>=0) url.searchParams.set('project',report.projects[project][0]);
   if (project>=0 && file>=0) url.searchParams.set('file',files[file][0]);
   if (focus) url.searchParams.set('focus',focus);
   for (const name of trail) url.searchParams.append('step',name);
   history.replaceState(null,'',url);
+  $('work').href=url;
 }
 
 function render() {
-  const cpu = $('metric').value !== 'wall';
+  const cpu = $('work-metric').value !== 'wall';
   const project = Number($('project').value);
   const file = Number($('file').value);
   const groups = project < 0 ? report.projects : file < 0 ? files : [files[file]];
@@ -115,14 +116,13 @@ function render() {
   saveSelection(cpu,project,file,selected);
   const link=$('source');
   link.href='./';
-  link.textContent='← Browse source files';
-  if (project>=0 && file>=0 && !source.includes('preview')) {
-    link.href='./?path='+encodeURIComponent(files[file][0]);
-    link.textContent='← Open this file in the source profile';
+  if (project>=0 && !source.includes('preview')) {
+    link.href=file>=0 ? './?path='+encodeURIComponent(files[file][0])
+      : './?project='+encodeURIComponent(report.projects[project][0]);
   }
-  $('status').textContent = (source.includes('preview') ? 'CPU preview · selected files only · ' : '')+
+  $('progress').textContent = (source.includes('preview') ? 'CPU preview · selected files only · ' : '')+
     count.toLocaleString()+(count===1?' file · ':' files · ')+report.commit.slice(0,12)+' · '+report.completed.slice(0,10);
-  $('method').textContent = cpu
+  $('work-method').textContent = cpu
     ? 'Measured process CPU by phase, then estimates from sampled Lean stacks. '+groups.reduce((n,r)=>n+r[2],0).toLocaleString()+' truncated stacks in the selected files.'
     : 'Elapsed time across files. Imports include reading the header. The frontend is partitioned by the deepest retained operation on each active thread.';
   const crumbs = $('trail');
@@ -189,8 +189,8 @@ async function loadFiles(requested) {
 
 async function change(initial,selection) {
   const token=++revision;
-  document.querySelector('main').hidden=true;
-  const preview=$('metric').value==='preview';
+  $('work-view').hidden=true;
+  const preview=$('work-metric').value==='preview';
   const path=preview?'data/work/preview/':'data/work/';
   const data=initial || await get(path+'index.json.gz');
   if (token!==revision) return;
@@ -208,21 +208,28 @@ async function change(initial,selection) {
     trail=selection.getAll('step').slice(0,64);
   }
   await loadFiles(selection?.get('file'));
-  document.querySelector('main').hidden=false;
+  $('work-view').hidden=false;
 }
 
-function failed(error) { $('status').textContent=error.message; }
+function failed(error) { $('progress').textContent=error.message; }
 async function start() {
   const data=await get('data/work/index.json.gz');
-  $('metric').add(new Option('Elapsed time','wall'));
-  if (data.keys.some(([kind])=>kind==='cpu')) $('metric').add(new Option('Process CPU','cpu'));
-  else if (data.preview) $('metric').add(new Option('CPU preview · subset','preview'));
-  $('metric').onchange=()=>change().catch(failed);
+  $('work-metric').add(new Option('Elapsed time','wall'));
+  if (data.keys.some(([kind])=>kind==='cpu')) $('work-metric').add(new Option('Process CPU','cpu'));
+  else if (data.preview) $('work-metric').add(new Option('CPU preview · subset','preview'));
+  $('work-metric').onchange=()=>{
+    const current=new URLSearchParams(location.search);
+    if (source.includes('preview') || $('work-metric').value==='preview') {
+      current.delete('project');
+      current.delete('file');
+    }
+    change(null,current).catch(failed);
+  };
   $('project').onchange=()=>{trail=[];loadFiles().catch(failed);};
   $('file').onchange=render;
   $('focus').onchange=()=>drill(0);
   const selection=new URLSearchParams(location.search);
-  if (selection.get('metric')==='cpu' && $('metric').options.length>1) $('metric').selectedIndex=1;
-  await change($('metric').value==='preview'?null:data,selection);
+  if (selection.get('metric')==='cpu' && $('work-metric').options.length>1) $('work-metric').selectedIndex=1;
+  await change($('work-metric').value==='preview'?null:data,selection);
 }
 start().catch(failed);

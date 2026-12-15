@@ -3,7 +3,7 @@ a{color:var(--accent)}
 .controls label{display:grid;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
 .controls select{width:100%;min-width:0;text-overflow:ellipsis;padding:9px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px}
 .work-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start;margin:18px 0}
-.work-grid section,details{padding:20px;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-width:0}
+.work-grid section,#work-view details{padding:20px;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-width:0}
 #trail{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:24px 0 12px}
 #total{font-size:18px;font-variant-numeric:tabular-nums}
 .work-row{font-variant-numeric:tabular-nums;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;border:0;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0;color:var(--fg);text-align:left}
@@ -17,3 +17,8 @@ button.work-row:hover,button.work-row:focus-visible{background:var(--bg);color:v
 summary{cursor:pointer;font-weight:600}
 @media(max-width:850px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.work-grid{grid-template-columns:1fr}}
 @media(max-width:490px){main,header{padding:16px}.controls{grid-template-columns:1fr}.work-grid section{padding:14px}.work-row{font-size:13px}}
+
+.views{display:flex;gap:24px;border-bottom:1px solid var(--line);margin-top:14px}
+.views a{padding:8px 0;border-bottom:3px solid transparent;color:var(--muted);font-weight:600;text-decoration:none}
+.views a[aria-current],.views a:hover{color:var(--accent);border-color:var(--accent)}
+.views a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
