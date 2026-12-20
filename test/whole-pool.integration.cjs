@@ -11,10 +11,10 @@ async function main() {
   const repository = path.join(directory, 'repository'), output = path.join(directory, 'recording');
   await fs.mkdir(path.join(repository, 'LeanPool/Example'), { recursive: true });
   await fs.mkdir(path.join(repository, 'LeanPool/projects'));
-  await fs.writeFile(path.join(repository, 'lean-toolchain'), 'leanprover/lean4:v4.35.0-rc3\n');
+  await fs.writeFile(path.join(repository, 'lean-toolchain'), 'leanprover/lean4:v4.36.0\n');
   await fs.writeFile(path.join(repository, 'lakefile.toml'), 'name = "weekly-profile-fixture"\n[leanOptions]\nrelaxedAutoImplicit = false\n[[lean_lib]]\nname = "LeanPool"\nglobs = ["LeanPool.*"]\n');
   await fs.writeFile(path.join(repository, 'LeanPool/Basic.lean'), 'theorem basic_example : True := by trivial\n');
-  await fs.writeFile(path.join(repository, 'LeanPool/Example/Unimported.lean'), 'theorem unimported_example : 1 + 1 = 2 := by decide\n');
+  await fs.writeFile(path.join(repository, 'LeanPool/Example/Unimported.lean'), 'import LeanPool.Basic\n\ntheorem unimported_example : 1 + 1 = 2 := by decide\n');
   await fs.writeFile(path.join(repository, 'LeanPool/projects/example.yaml'), 'name: Example\npath: LeanPool/Example\n');
   await fs.writeFile(path.join(repository, 'LICENSE'), 'Fixture license\n');
   await fs.writeFile(path.join(repository, 'NOTICE'), 'Fixture notice\n');
@@ -30,6 +30,12 @@ async function main() {
   assert.equal(coverage.successful, 2);
   const before = await fs.stat(path.join(output, 'raw/000000.leanprofile.json'));
   await capturePool(repository, output, lake, controller.signal);
+  assert.equal((await fs.stat(path.join(output, 'raw/000000.leanprofile.json'))).mtimeMs, before.mtimeMs);
+  const setup = path.join(repository, '.lake/build/ir/LeanPool/Example/Unimported.setup.json');
+  const nativeSetup = JSON.parse(await fs.readFile(setup));
+  await fs.unlink(setup);
+  await capturePool(repository, output, lake, controller.signal);
+  assert.deepEqual(JSON.parse(await fs.readFile(setup)), nativeSetup);
   assert.equal((await fs.stat(path.join(output, 'raw/000000.leanprofile.json'))).mtimeMs, before.mtimeMs);
   execFileSync('python3', ['scripts/export-whole-pool.py', output, path.join(directory, 'export')], { cwd: path.resolve(__dirname, '..'), stdio: 'inherit' });
   const manifest = JSON.parse(await fs.readFile(path.join(directory, 'export/manifest.json')));

@@ -106,6 +106,19 @@ async function initialize(repository, output, signal) {
   return current;
 }
 
+async function nativeSetupDigest(repository, entry, lake, signal) {
+  const setup = setupPath(repository, entry);
+  try {
+    return await fileDigest(setup);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  // Lake can reuse the olean even when the setup file written during compilation is gone.
+  const configuration = await run(lake, ['setup-file', entry.path], repository, signal, false);
+  await writeJson(setup, JSON.parse(configuration));
+  return fileDigest(setup);
+}
+
 async function buildProject(repository, output, project, lake, signal) {
   const marker = path.join(output, 'builds', project.name + '.json');
   // Only Lake can validate the transitive artifact graph. A saved source setup and
@@ -115,7 +128,7 @@ async function buildProject(repository, output, project, lake, signal) {
     await run(lake, ['build', ...targets], repository, signal);
   }
   const built = {};
-  for (const entry of project.files) built[entry.path] = await fileDigest(setupPath(repository, entry));
+  for (const entry of project.files) built[entry.path] = await nativeSetupDigest(repository, entry, lake, signal);
   await writeJson(marker, built);
 }
 
