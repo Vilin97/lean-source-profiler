@@ -1,16 +1,22 @@
 {
-  "checkedAt": "2026-12-01T11:44:34.940Z",
+  "checkedAt": "2026-12-22T00:33:14.160Z",
   "result": "PASS",
-  "expected": 47897,
-  "filesystemFiles": 47897,
-  "successful": 47897,
+  "expected": 93147,
+  "filesystemFiles": 93147,
+  "successful": 93147,
   "failed": 0,
+  "failedFiles": [],
+  "limits": {
+    "fileSeconds": 1800,
+    "fileMemoryBytes": 17179869184,
+    "maxFailedFiles": 10
+  },
   "missing": [],
   "unexpected": [],
   "allSourcesUnchanged": true,
   "allSummariesMatchRecordings": true,
   "allProjectBuildsPassed": true,
-  "projectGroups": 436,
-  "sessionCompletedAt": "2026-12-01T11:44:34.940Z",
-  "commit": "646bda5fb5e4463b9b20fe648998f9924d4d769a"
+  "projectGroups": 538,
+  "sessionCompletedAt": "2026-12-22T00:33:14.160Z",
+  "commit": "d8b1f8b63e0d84c0b64824e92f8e09df447e01ca"
 }
