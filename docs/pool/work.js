@@ -1,13 +1,153 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const time = ms => ms >= 3600000 ? (ms/3600000).toFixed(2)+' h'
+const duration = ms => ms >= 3600000 ? (ms/3600000).toFixed(2)+' h'
   : ms >= 60000 ? (ms/60000).toFixed(2)+' min' : ms >= 1000 ? (ms/1000).toFixed(2)+' s' : ms.toFixed(2)+' ms';
-const percent = (part,total) => (total ? part/total*100 : 0).toFixed(1)+'%';
-const sorted = map => [...map.values()].sort((a,b) => b.ms-a.ms);
-let report, source, files, trail = [], revision = 0;
+const percent = (part,total) => (total ? 100*part/total : 0).toFixed(1)+'%';
+const largestFirst = nodes => [...nodes].sort((a,b) => b.ms-a.ms);
 
-function element(tag, text, className) {
+const about = {
+  'Kernel checking':'Lean’s trusted core checks a proof or definition. Proofs by computation are expensive here.',
+  'Kernel checking/Started by a tactic':'A tactic called the kernel while building a proof, as decide +kernel does.',
+  'Kernel checking/Finished declarations':'No tactic is on the recorded stack. Every completed proof and definition gets this check. A check that a tactic sent to another thread also lands here.',
+  'Kernel checking/Caller not recorded':'The recorded stack does not show what asked for the check. Very deep stacks are cut off.',
+  'Elaboration':'Lean turns source text into complete terms and proofs.',
+  'Elaboration/Unification':'Deciding whether two expressions match (isDefEq), outside typeclass inference.',
+  'Elaboration/Typeclass inference':'Searching for instances, including unification during the search.',
+  'Elaboration/Simp':'Rewriting by simp, without its unification and instance search.',
+  'Elaboration/Other tactic work':'Tactics, without the unification, instance search, simp and kernel checks they start.',
+  'Elaboration/Other elaboration':'Terms, commands, macros and linters.',
+  'Imports':'Loading the compiled files that each file depends on, mostly Mathlib. Every file repeats this.',
+  'Compilation':'Generating code for definitions.',
+  'Parsing':'Reading source text into syntax.',
+  'Other':'File headers, plugins and samples without a recognized Lean function.'
+};
+const tactics = ['Tactic execution','Simplification','Grind'];
+const elaboration = ['Term elaboration','Command elaboration','Elaboration','Synthetic metavariables','Macro expansion'];
+let report, kinds, root, current, scope, coverage, sequence = 0;
+const shards = new Map();
+
+// Each sample gets one type of work, so siblings add up to their parent.
+// The most specific cost wins: a check inside a tactic is kernel work, and
+// unification inside an instance search is typeclass inference.
+function classify([phase,...stack]) {
+  if (phase === 'Imports') return 'Imports';
+  if (phase !== 'Frontend') return 'Other';
+  const any = names => names.some(name => stack.includes(name));
+  const kernel = stack.indexOf('Kernel type checking');
+  if (kernel >= 0) {
+    const callers = stack.slice(0,kernel);
+    if (callers.some(name => tactics.includes(name))) return 'Kernel checking/Started by a tactic';
+    return 'Kernel checking/'+(callers.length ? 'Finished declarations' : 'Caller not recorded');
+  }
+  if (any(['Typeclass inference'])) return 'Elaboration/Typeclass inference';
+  if (any(['Definitional equality'])) return 'Elaboration/Unification';
+  if (any(['Simplification'])) return 'Elaboration/Simp';
+  if (any(tactics)) return 'Elaboration/Other tactic work';
+  if (any(['Compilation'])) return 'Compilation';
+  if (any(['Parsing'])) return 'Parsing';
+  return any(elaboration) ? 'Elaboration/Other elaboration' : 'Other';
+}
+
+function makeNode(name,kind,parent) {
+  return {name,kind,parent,ms:0,samples:0,children:[],index:new Map()};
+}
+
+function child(parent,name,kind) {
+  let node = parent.index.get(name);
+  if (!node) {
+    node = makeNode(name,kind,parent);
+    parent.index.set(name,node);
+    parent.children.push(node);
+  }
+  return node;
+}
+
+function descend(node,kind) {
+  for (const name of kind.split('/')) node = child(node,name,'work');
+  return node;
+}
+
+function charge(node,ms,samples,stop) {
+  for (;node !== stop;node = node.parent) {
+    node.ms += ms;
+    node.samples += samples;
+  }
+}
+
+function poolTree(projects,kinds) {
+  const top = makeNode('LeanPool','pool');
+  projects.forEach(([name,rows],shard) => {
+    for (const [key,ms,samples] of rows) {
+      if (!kinds[key]) continue;
+      const node = child(descend(top,kinds[key]),name,'project');
+      node.shard = shard;
+      charge(node,ms,samples);
+    }
+  });
+  return top;
+}
+
+// Without `only`, group the files of a project scope by type of work. With
+// it, fill a project bar whose own time is already counted.
+function addFiles(top,files,kinds,only) {
+  for (const [path,rows] of files) {
+    const pieces = path.split('/').slice(1);
+    for (const [key,ms,samples] of rows) {
+      if (!kinds[key] || only && kinds[key] !== only) continue;
+      let node = only ? top : descend(top,kinds[key]);
+      for (const folder of pieces.slice(1,-1)) node = child(node,folder,'folder');
+      node = child(node,pieces.at(-1),'file');
+      node.path = path;
+      charge(node,ms,samples,only ? top : undefined);
+    }
+  }
+  return top;
+}
+
+function fileTree([path,rows],kinds) {
+  const top = makeNode(path.split('/').at(-1),'file');
+  top.path = path;
+  for (const [key,ms,samples] of rows) if (kinds[key]) charge(descend(top,kinds[key]),ms,samples);
+  return top;
+}
+
+function ancestry(node) {
+  const list = [];
+  for (;node;node = node.parent) list.unshift(node);
+  return list;
+}
+
+function workOf(node) {
+  return ancestry(node).filter(item => item.kind === 'work').map(item => item.name).join('/');
+}
+
+function owners(node,kind,found = new Map()) {
+  for (const item of node.children) {
+    if (item.kind === kind) {
+      const name = item.path || item.name;
+      found.set(name,(found.get(name) || 0)+item.ms);
+    } else owners(item,kind,found);
+  }
+  return found;
+}
+
+// Name the largest cost here and the places that hold half of it.
+function finding(node,placeKind) {
+  const work = largestFirst(node.children.filter(item => item.kind === 'work'))[0];
+  const subject = work || node;
+  const first = work ? work.name+' is the largest cost, '+percent(work.ms,node.ms)+' of this CPU time. ' : '';
+  const places = [...owners(subject,placeKind)].filter(([,ms]) => ms > 0).sort((a,b) => b[1]-a[1]);
+  if (places.length < 2) return first.trim();
+  let count = 0;
+  for (let sum = 0;count < places.length && sum < subject.ms/2;count++) sum += places[count][1];
+  const named = places.slice(0,Math.min(count,3)).map(([name]) => name.split('/').at(-1));
+  const names = count > 3 ? named.join(', ')+' and '+(count-3).toLocaleString()+' more'
+    : named.length > 1 ? named.slice(0,-1).join(', ')+' and '+named.at(-1) : named[0];
+  return first+(work ? 'Half of it' : 'Half of this time')+' is in '+count.toLocaleString()+' of '+places.length.toLocaleString()+' '+placeKind+'s: '+names+'.';
+}
+
+function element(tag,text,className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
@@ -15,221 +155,201 @@ function element(tag, text, className) {
 }
 
 async function get(path) {
-  const response = await fetch(path, {cache:'no-store'});
+  const response = await fetch(path,{cache:'no-store'});
   if (!response.ok) throw Error('Cannot read the work recording. Reload after the publication finishes.');
   return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
-function row(label, value, total, detail, action) {
-  const node = element(action ? 'button':'div', undefined, 'work-row');
-  if (action) node.onclick = action;
-  const track = element('span', undefined, 'track');
-  const bar = element('i');
-  bar.style.width = (100*value/total)+'%';
-  track.append(bar);
-  node.append(element('span', label+(action?' ›':'')), element('span', time(value)+' · '+percent(value,total)), track);
-  if (detail) node.append(element('small',detail));
-  return node;
+async function filesOf(shard) {
+  if (!shards.has(shard)) {
+    const [commit,files] = await get('data/work/'+shard+'.json.gz');
+    if (commit !== report.commit) throw Error('Snapshot changed. Please reload.');
+    shards.set(shard,files);
+  }
+  return shards.get(shard);
 }
 
-function scope(name) {
-  return {name, ms:0, self:0, count:0, children:new Map(), owners:new Map()};
+async function expand(node) {
+  if (node.kind !== 'project' || node.shard === undefined || node.children.length) return;
+  const files = await filesOf(node.shard);
+  if (!node.children.length) addFiles(node,files,kinds,workOf(node));
 }
 
-function add(map, name, ms, count) {
-  if (!map.has(name)) map.set(name,scope(name));
-  const entry = map.get(name);
-  entry.ms += ms;
-  entry.count += count;
-  return entry;
+function tip(event,node) {
+  const tooltip = $('tooltip');
+  tooltip.textContent = node.name+'\n'+duration(node.ms)+' · '+percent(node.ms,root.ms)+' of '+root.name+'\n'+
+    (node.kind === 'work' ? about[workOf(node)] : node.kind+' · '+node.samples.toLocaleString()+' samples');
+  tooltip.hidden = false;
+  tooltip.style.left = Math.min(event.clientX+12,innerWidth-320)+'px';
+  tooltip.style.top = Math.min(event.clientY+14,innerHeight-130)+'px';
 }
 
-// Rows are terminal assignments. Charge each path to its ancestors once.
-// Only allocate the visible level. A full recording can have millions
-// of (owner, path) pairs, while each level has only dozens of categories.
-function tree(keys, groups, metric, focus, trail) {
-  const root = scope(focus || 'All work');
-  const current = trail.length ? scope(trail.at(-1)) : root;
-  const ranking = new Map();
-  for (const [owner,rows] of groups) {
-    for (const [key,ms,n] of rows) {
-      const [kind,names] = keys[key];
-      if (kind !== metric) continue;
-      for (const label of names) add(ranking,label,ms,n);
-      const start = focus ? names.indexOf(focus)+1 : 0;
-      if (focus && !start) continue;
-      root.ms += ms;
-      root.count += n;
-      if (!trail.every((name,i)=>names[start+i]===name)) continue;
-      if (current !== root) {
-        current.ms += ms;
-        current.count += n;
-      }
-      add(current.owners, owner, ms, n);
-      const index = start + trail.length;
-      if (index === names.length) current.self += ms;
-      else {
-        const child = add(current.children, names[index], ms, n);
-        if (index+1 === names.length) child.self += ms;
-      }
+function drawFlame() {
+  const chart = $('flame');
+  chart.replaceChildren();
+  let deepest = 0;
+  function draw(node,left,width,level) {
+    if (chart.clientWidth*width/100 < 3 || level > 6 || node.ms <= 0) return;
+    deepest = Math.max(deepest,level);
+    const label = node.name+' · '+duration(node.ms)+' · '+percent(node.ms,root.ms);
+    const button = element('button',label);
+    button.dataset.kind = node.kind;
+    button.setAttribute('aria-label',node.kind+' '+label);
+    button.style.cssText = `left:${left}%;width:calc(${width}% - 2px);top:${level*36}px`;
+    button.onclick = () => navigate(node);
+    button.onmousemove = event => tip(event,node);
+    button.onmouseleave = () => { $('tooltip').hidden = true; };
+    chart.append(button);
+    for (const item of largestFirst(node.children)) {
+      const share = width*item.ms/node.ms;
+      draw(item,left,share,level+1);
+      left += share;
     }
   }
-  return {root,current,ranking};
+  if (current.ms > 0) draw(current,0,100,0);
+  else chart.append(element('p','No CPU time was recorded here.'));
+  chart.style.height = (deepest+1)*36+'px';
 }
 
-function drill(index) {
-  trail = trail.slice(0,index);
-  render();
+function renderList() {
+  const filter = $('search').value.toLowerCase(), list = $('children');
+  list.replaceChildren();
+  for (const node of largestFirst(current.children)) {
+    if (!node.name.toLowerCase().includes(filter)) continue;
+    const button = element('button',undefined,'row'), label = element('span',node.name,'label');
+    label.append(element('small',node.kind === 'work' ? about[workOf(node)]
+      : (node.path ? node.path+' · ' : '')+node.samples.toLocaleString()+' samples'));
+    button.append(label,element('span',duration(node.ms)+' · '+percent(node.ms,current.ms),'time'));
+    button.onclick = () => navigate(node);
+    list.append(button);
+  }
+  if (!list.children.length) list.append(element('p','No child entries for this selection.','muted'));
+  const next = current.children[0]?.kind;
+  $('children-title').textContent = next === 'work' ? 'Types of work' : next === 'project' ? 'Projects' : 'Within '+current.name;
 }
 
-function chooseProject(i) {
-  $('project').value = i;
-  loadFiles().catch(failed);
+// The selection decides which project or file the other views should open.
+function place() {
+  const path = ancestry(current);
+  const project = scope.project || path.find(node => node.kind === 'project')?.name || '';
+  return {project,file:scope.file || (current.kind === 'file' ? current.path : '')};
 }
 
-function saveSelection(cpu,project,file,focus) {
-  const url = new URL(location.href);
-  url.search = '?view=work';
-  if (cpu) url.searchParams.set('metric','cpu');
-  if (project>=0) url.searchParams.set('project',report.projects[project][0]);
-  if (project>=0 && file>=0) url.searchParams.set('file',files[file][0]);
-  if (focus) url.searchParams.set('focus',focus);
-  for (const name of trail) url.searchParams.append('step',name);
-  history.replaceState(null,'',url);
-  $('work').href=url;
+function workLink({project,file},steps = []) {
+  const query = new URLSearchParams({view:'work'});
+  if (project) query.set('project',project);
+  if (file) query.set('file',file);
+  for (const step of steps) query.append('step',step);
+  return './?'+query;
+}
+
+function link(text,href) {
+  const anchor = element('a',text), line = element('p');
+  anchor.href = href;
+  line.append(anchor);
+  return line;
+}
+
+function renderDetail() {
+  const detail = $('detail'), {project,file} = place(), work = workOf(current);
+  detail.replaceChildren(element('h2',current.name));
+  if (work) detail.append(element('p',about[work]));
+  detail.append(element('p',duration(current.ms)+' of CPU time, from '+current.samples.toLocaleString()+' samples.'));
+  if (project && !scope.project) detail.append(link('All work in '+project,workLink({project})));
+  if (file && !scope.file) detail.append(link('All work in this file',workLink({project,file})));
+  if (project) detail.append(link(file ? 'Open this file in Source files' : 'Open '+project+' in Source files',$('source').href));
+  detail.append(element('h2','How to read this'),
+    element('p','Widths show CPU time added over all threads and files. The bars below each bar add up to it. This is not how long a parallel build takes.'),
+    element('p','The profiler records what Lean is running about every 10 ms of CPU time. Each sample counts as one type of work. Kernel checking comes first, then typeclass inference, unification, simp and other tactics. Files with few samples have rough shares.'));
 }
 
 function render() {
-  const cpu = $('work-metric').value !== 'wall';
-  const project = Number($('project').value);
-  const file = Number($('file').value);
-  const groups = project < 0 ? report.projects : file < 0 ? files : [files[file]];
-  const count = project < 0 ? groups.reduce((n,r)=>n+r[3],0) : groups.length;
-  const kind = cpu?'cpu':'wall';
-  const {root,current,ranking} = tree(report.keys,groups,kind,$('focus').value,trail);
-  if (trail.length && !current.ms) return drill(trail.length-1);
-  const focus = $('focus'), selected = focus.value;
-  focus.replaceChildren(new Option('All work',''));
-  for (const entry of sorted(ranking)) focus.add(new Option(entry.name+' · '+time(entry.ms),entry.name));
-  if (selected && !ranking.has(selected)) focus.add(new Option(selected+' · no samples',selected));
-  focus.value = selected;
-  saveSelection(cpu,project,file,selected);
-  const link=$('source');
-  link.href='./';
-  if (project>=0 && !source.includes('preview')) {
-    link.href=file>=0 ? './?path='+encodeURIComponent(files[file][0])
-      : './?project='+encodeURIComponent(report.projects[project][0]);
-  }
-  $('progress').textContent = (source.includes('preview') ? 'CPU preview · selected files only · ' : '')+
-    count.toLocaleString()+(count===1?' file · ':' files · ')+report.commit.slice(0,12)+' · '+report.completed.slice(0,10);
-  $('work-method').textContent = cpu
-    ? 'Measured process CPU by phase, then estimates from sampled Lean stacks. '+groups.reduce((n,r)=>n+r[2],0).toLocaleString()+' truncated stacks in the selected files.'
-    : 'Elapsed time across files. Imports include reading the header. The frontend is partitioned by the deepest retained operation on each active thread.';
-  const crumbs = $('trail');
-  crumbs.replaceChildren();
-  for (const [i,name] of [root.name,...trail].entries()) {
-    if (i) crumbs.append('›');
-    const link=element('button',name);
-    link.onclick = () => drill(i);
-    crumbs.append(link);
-  }
-  $('total').textContent = time(current.ms)+' · '+percent(current.ms,root.ms)+' of '+root.name.toLowerCase()+
-    (cpu?' · '+current.count.toLocaleString()+' samples':'');
-  const rows = $('rows');
-  rows.replaceChildren();
-  if (!current.ms) rows.append('No measured time in this selection.');
-  for (const node of sorted(current.children)) {
-    const detail = 'Self '+time(node.self)+(cpu?' · '+node.count.toLocaleString()+' samples':'');
-    rows.append(row(node.name,node.ms,current.ms,detail,()=>{trail.push(node.name);render();}));
-  }
-  if (current.self) rows.append(row('Self',current.self,current.ms,'No finer category recorded'));
-  const hot = $('hot');
-  hot.replaceChildren();
-  $('hot-title').textContent = project < 0 ? 'Projects in this scope' : 'Files in this scope';
-  const indexes = new Map(groups.map(([name],i)=>[name,i]));
-  const owners = sorted(current.owners);
-  let index=0;
-  function more() {
-    const end = Math.min(owners.length,index+40);
-    for (;index<end;index++) {
-      const node=owners[index], i=indexes.get(node.name);
-      const click = project < 0 ? ()=>chooseProject(i) : file < 0 ? ()=>{$('file').value=i;render();} : undefined;
-      hot.append(row(node.name,node.ms,current.ms,cpu?node.count+' samples':'',click));
-    }
-    if (index<owners.length) {
-      const button=element('button','Show more');
-      button.onclick=()=>{button.remove();more();};
-      hot.append(button);
-    }
-  }
-  more();
+  $('tooltip').hidden = true;
+  $('progress').textContent = coverage;
+  $('progress').className = '';
+  const crumbs = [], path = ancestry(current);
+  if (scope.project) crumbs.push(['LeanPool',() => open({})]);
+  if (scope.file) crumbs.push([scope.project,() => open({project:scope.project})]);
+  for (const node of path) crumbs.push([node.name,() => navigate(node)]);
+  $('breadcrumbs').replaceChildren(...crumbs.flatMap(([name,action],i) => {
+    const button = element('button',name);
+    button.onclick = action;
+    return i ? [element('span','/'),button] : [button];
+  }));
+  $('selection').replaceChildren(element('strong',current.name),
+    element('span',duration(current.ms)+' · '+percent(current.ms,root.ms)+' of CPU time in '+root.name));
+  const placeKind = scope.project || path.some(node => node.kind === 'project') ? 'file' : 'project';
+  $('finding').textContent = finding(current,placeKind);
+  const url = workLink(scope,path.slice(1).map(node => node.name));
+  history.replaceState(null,'',url);
+  $('work').href = url;
+  const {project,file} = place();
+  $('source').href = file ? './?path='+encodeURIComponent(file) : project ? './?project='+encodeURIComponent(project) : './';
+  $('project').value = scope.project || '';
+  drawFlame();
+  renderList();
+  renderDetail();
 }
 
-async function loadFiles(requested) {
-  const token=++revision, i=Number($('project').value);
-  $('file').disabled=true;
-  $('focus').disabled=true;
-  $('rows').replaceChildren();
-  $('hot').replaceChildren();
-  $('trail').replaceChildren();
-  $('total').textContent='Loading…';
-  $('file').replaceChildren(new Option('All files','-1'));
-  if (i>=0) {
-    const [commit, data]=await get(source+i+'.json.gz');
-    if (token!==revision) return;
-    if (commit!==report.commit) throw Error('Snapshot changed. Please reload.');
-    files=data;
-    files.forEach(([name],i)=>$('file').add(new Option(name,i)));
-    if (requested) $('file').value=files.findIndex(([name])=>name===requested);
-    $('file').disabled=false;
-  }
-  $('focus').disabled=false;
-  render();
+async function navigate(node) {
+  const request = ++sequence;
+  try {
+    await expand(node);
+    if (request !== sequence) return;
+    current = node;
+    $('search').value = '';
+    render();
+  } catch (error) { if (request === sequence) failed(error); }
 }
 
-async function change(initial,selection) {
-  const token=++revision;
-  $('work-view').hidden=true;
-  const preview=$('work-metric').value==='preview';
-  const path=preview?'data/work/preview/':'data/work/';
-  const data=initial || await get(path+'index.json.gz');
-  if (token!==revision) return;
-  for (const key of data.keys) key[1]=key[1].split('/');
-  source=path; report=data; trail=[];
-  $('project').replaceChildren(new Option('All projects','-1'));
-  report.projects.forEach(([name],i)=>$('project').add(new Option(name,i)));
-  $('focus').replaceChildren(new Option('All work',''));
-  if (selection) {
-    const focus=selection.get('focus');
-    if (focus && data.keys.some(([,labels])=>labels.includes(focus))) {
-      $('focus').add(new Option(focus,focus,true,true));
+async function open({project = '',file = '',steps = []}) {
+  const request = ++sequence;
+  try {
+    let top;
+    if (project) {
+      const shard = report.projects.findIndex(([name]) => name === project);
+      if (shard < 0) throw Error('Project is absent from this snapshot: '+project);
+      const files = await filesOf(shard);
+      const entry = file && files.find(([path]) => path === file);
+      if (file && !entry) throw Error('File is absent from this snapshot: '+file);
+      top = entry ? fileTree(entry,kinds) : addFiles(makeNode(project,'project'),files,kinds);
+    } else top = poolTree(report.projects,kinds);
+    let selected = top;
+    for (const step of steps) {
+      const next = selected.index.get(step);
+      if (!next) break;
+      await expand(next);
+      selected = next;
     }
-    $('project').value=report.projects.findIndex(([name])=>name===selection.get('project'));
-    trail=selection.getAll('step').slice(0,64);
-  }
-  await loadFiles(selection?.get('file'));
-  $('work-view').hidden=false;
+    if (request !== sequence) return;
+    root = top;
+    current = selected;
+    scope = {project,file};
+    $('search').value = '';
+    render();
+  } catch (error) { if (request === sequence) failed(error); }
 }
 
-function failed(error) { $('progress').textContent=error.message; }
+function failed(error) {
+  $('progress').textContent = error.message;
+  $('progress').className = 'error';
+}
+
 async function start() {
-  const data=await get('data/work/index.json.gz');
-  $('work-metric').add(new Option('Elapsed time','wall'));
-  if (data.keys.some(([kind])=>kind==='cpu')) $('work-metric').add(new Option('Process CPU','cpu'));
-  else if (data.preview) $('work-metric').add(new Option('CPU preview · subset','preview'));
-  $('work-metric').onchange=()=>{
-    const current=new URLSearchParams(location.search);
-    if (source.includes('preview') || $('work-metric').value==='preview') {
-      current.delete('project');
-      current.delete('file');
-    }
-    change(null,current).catch(failed);
-  };
-  $('project').onchange=()=>{trail=[];loadFiles().catch(failed);};
-  $('file').onchange=render;
-  $('focus').onchange=()=>drill(0);
-  const selection=new URLSearchParams(location.search);
-  if (selection.get('metric')==='cpu' && $('work-metric').options.length>1) $('work-metric').selectedIndex=1;
-  await change($('work-metric').value==='preview'?null:data,selection);
+  report = await get('data/work/index.json.gz');
+  kinds = report.keys.map(([metric,path]) => metric === 'cpu' ? classify(path.split('/')) : undefined);
+  if (!kinds.some(Boolean)) throw Error('This recording has no CPU samples.');
+  const files = report.projects.reduce((total,project) => total+project[3],0);
+  const truncated = report.projects.reduce((total,project) => total+project[2],0);
+  coverage = files.toLocaleString()+' files · recorded '+new Date(report.completed).toLocaleDateString();
+  $('method').textContent = 'Widths show process CPU time by type of work.';
+  $('graph-note').textContent = 'Click a bar to descend from a type of work to projects, folders and files. Narrow bars are also listed below.';
+  $('provenance').textContent = 'LeanPool '+report.commit+' · CPU time includes profiler overhead · '+truncated.toLocaleString()+' stacks were cut off and lack some callers.';
+  $('project').replaceChildren(new Option('All projects',''),...report.projects.map(([name]) => new Option(name,name)));
+  $('project').onchange = () => open({project:$('project').value});
+  $('search').oninput = renderList;
+  const query = new URLSearchParams(location.search);
+  await open({project:query.get('project') || '',file:query.get('file') || '',steps:query.getAll('step')});
+  new ResizeObserver(() => { if (current) drawFlame(); }).observe($('flame'));
 }
 start().catch(failed);

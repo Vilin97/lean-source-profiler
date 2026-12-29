@@ -120,23 +120,69 @@ test('line pairs restore labels, timing and drill-down links alongside legacy fi
   }
 });
 
-test('work viewer partitions only the visible level and focuses across distinct callers', () => {
+function workViewer() {
   const context = vm.createContext({});
   const script = fs.readFileSync(path.join(__dirname, '../docs/pool/work.js'), 'utf8').split('start().catch')[0];
   vm.runInContext(script,context);
-  const keys = [['cpu',['A','B','C']],['cpu',['A','B']],['cpu',['D','B','C']],['wall',['A']]];
-  const groups = [['X',[[0,2,1],[1,4,2],[3,30,0]]],['Y',[[2,8,4]]]];
-  const {root,current,ranking} = context.tree(keys,groups,'cpu','',['A','B']);
-  assert.equal(root.ms,14);
-  assert.equal(current.ms,6);
-  assert.equal(current.self,4);
-  assert.equal(current.children.get('C').self,2);
-  assert.equal(ranking.get('B').ms,14);
-  assert.equal(current.owners.size,1);
-  const focus = context.tree(keys,groups,'cpu','B',['C']).current;
-  assert.equal(focus.ms,10);
-  assert.equal(focus.count,5);
-  assert.equal(focus.owners.size,2);
+  return context;
+}
+const names = nodes => Array.from(nodes, node => node.name);
+const workKeys = [
+  'Imports/Load dependencies',
+  'Frontend/Term elaboration/Tactic execution/Environment lookup/Kernel type checking/Definitional equality',
+  'Frontend/Environment lookup/Kernel type checking',
+  'Frontend/Tactic execution/Simplification/Typeclass inference/Definitional equality',
+];
+
+test('each CPU path has one type of work and the most specific cost wins', () => {
+  const {classify} = workViewer();
+  const kind = value => classify(value.split('/'));
+  assert.deepEqual(workKeys.map(kind), ['Imports','Kernel checking/Started by a tactic',
+    'Kernel checking/Finished declarations','Elaboration/Typeclass inference']);
+  assert.equal(kind('Frontend/Kernel type checking/Type inference'),'Kernel checking/Caller not recorded');
+  assert.equal(kind('Frontend/Kernel type checking/Tactic execution'),'Kernel checking/Caller not recorded');
+  assert.equal(kind('Frontend/Tactic execution/Simplification/Definitional equality'),'Elaboration/Unification');
+  assert.equal(kind('Frontend/Tactic execution/Simplification'),'Elaboration/Simp');
+  assert.equal(kind('Frontend/Tactic execution/Memory management'),'Elaboration/Other tactic work');
+  assert.equal(kind('Frontend/Command elaboration'),'Elaboration/Other elaboration');
+  assert.equal(kind('Frontend/Unclassified'),'Other');
+  assert.equal(kind('Header and plugins/No samples'),'Other');
+});
+
+test('work waterfall partitions CPU by type, project, folder and file', () => {
+  const context = workViewer();
+  const kinds = [...workKeys.map(key => context.classify(key.split('/'))),undefined];
+  const files = [['LeanPool/X/Sub/A.lean',[[1,6,3],[4,99,0]]],['LeanPool/X/B.lean',[[1,2,1],[0,5,2]]]];
+  const projects = [['X',[[0,5,2],[1,8,4],[4,99,0]]],['Y',[[2,1,1],[3,4,2]]]];
+  const pool = context.poolTree(projects,kinds);
+  assert.equal(pool.ms,18);
+  assert.equal(pool.samples,9);
+  const check = node => {
+    if (!node.children.length) return;
+    assert.equal(node.children.reduce((sum,item) => sum+item.ms,0),node.ms);
+    node.children.forEach(check);
+  };
+  check(pool);
+  const project = pool.index.get('Kernel checking').index.get('Started by a tactic').index.get('X');
+  context.addFiles(project,files,kinds,context.workOf(project));
+  assert.equal(project.ms,8);
+  assert.equal(pool.ms,18);
+  assert.deepEqual(names(project.children),['Sub','B.lean']);
+  check(pool);
+  const scoped = context.addFiles(context.makeNode('X','project'),files,kinds);
+  assert.equal(scoped.ms,13);
+  assert.deepEqual(names(scoped.children),['Kernel checking','Imports']);
+  check(scoped);
+  assert.equal(context.fileTree(files[1],kinds).ms,7);
+});
+
+test('work finding names the largest cost and the places that hold half of it', () => {
+  const context = workViewer();
+  const kinds = ['Kernel checking/Started by a tactic','Kernel checking/Finished declarations','Imports'];
+  const pool = context.poolTree([['A',[[0,30,1],[1,5,1],[2,10,1]]],['B',[[0,20,1],[2,10,1]]],['C',[[1,5,1],[2,10,1]]]],kinds);
+  assert.equal(context.finding(pool,'project'),
+    'Kernel checking is the largest cost, 66.7% of this CPU time. Half of it is in 1 of 3 projects: A.');
+  assert.equal(context.finding(pool.index.get('Imports'),'project'),'Half of this time is in 2 of 3 projects: A and B.');
 });
 
 test('large snapshots pin only file requests to a recording commit', () => {
@@ -170,7 +216,8 @@ test('weekly explorer contains both views and keeps legacy work bookmarks', () =
   const html=fs.readFileSync(path.join(__dirname,'../docs/pool/index.html'),'utf8');
   const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),match=>match[1]);
   assert.equal(ids.length,new Set(ids).size);
-  for(const id of ['source-view','work-view','flame','focus','rows','hot']) assert.ok(ids.includes(id));
+  for(const id of ['source-tools','work-tools','project','finding','flame','children','detail']) assert.ok(ids.includes(id));
+  assert.doesNotMatch(html,/Elapsed time/);
   const old=fs.readFileSync(path.join(__dirname,'../docs/pool/work.html'),'utf8');
   const target=new URL('https://example.test/pool/work.html?focus=Type&step=A&step=B');
   let redirected;

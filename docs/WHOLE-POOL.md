@@ -106,18 +106,20 @@ file summaries when reloading.
 
 ## Work inside Lean
 
-Select [Type of work](pool/?view=work) in the weekly explorer. Switching views carries the selected project or file between source and work breakdowns from the same snapshot. Select a project or file, or focus on
-an operation across callers. The times in the focus menu include descendants
-and can overlap. Within one scope, the child rows and self partition the parent.
+Select [Type of work](pool/?view=work) in the weekly explorer. It draws process
+CPU time as the same waterfall as the source view: type of work, then projects,
+folders and files. A line above the bars names the largest cost and the places
+that hold half of it. Choose a project, or switch from the source view with a
+project or file selected, to see only its work.
 
-The elapsed view splits each compact frontend clock at the end of imports.
-Overlapping threads share each interval equally. The deepest retained scope on
-each thread receives its share. Compact mode omits most internal operations,
-so elapsed times for typeclass search and similar operations are incomplete.
-The first dataset uses the 47,897 audited compact recordings of December 1,
-with raw and source hashes verified.
+Each sample counts as one type of work, so the bars below a bar add up to it.
+The first match in this order wins: imports, kernel checking, typeclass
+inference, unification, simp, other tactics, compilation, parsing, other
+elaboration. Kernel checks are divided by whether a tactic is on the recorded
+stack. The grouping happens in the viewer. The dataset keeps the full category
+paths and the elapsed-time partition, which the viewer does not show.
 
-The CPU view measures process CPU across threads at the header, import and
+The recorder measures process CPU across threads at the header, import and
 frontend boundaries. SIGPROF samples native stacks at a nominal 100 Hz of
 process CPU time. GNU nm resolves Lean shared-library offsets locally. Only
 category paths, times, counts and truncation totals are exported. Sample
@@ -127,11 +129,6 @@ caller order. Inlining, signal delivery across threads, missing symbols, stack
 truncation at 512 frames and profiling overhead limit attribution. Samples do
 not measure invocation counts. Lake builds, startup, setup loading, JSON export
 and time waiting on IO are outside the CPU measurement.
-
-The first CPU preview covers 11 selected files from LeanPool commit
-`92a066c86746`, including previously incomplete captures. The files were
-chosen to exercise different projects. Their costs cannot estimate pool-wide
-shares. The next audited weekly publication replaces the preview.
 
 On Linux set `LEAN_POOL_PROFILE_WORK=1` before the first pass. Install a C
 compiler, GNU nm, libunwind.so.8 with development headers (libunwind-dev)
@@ -151,10 +148,8 @@ reconstructs the label from the stored source. Existing object-based
 recordings remain readable. The manifest also lists sizes and SHA256 hashes
 for the work index and project shards.
 
-The work viewer stores the metric, focus, project, file and expanded path in
-the URL. Copy it to share a breakdown. Links follow the latest published
-snapshot. The CPU preview uses an earlier source revision, so direct source
-links are available only for files matching the main recording.
+The work viewer stores the project, file and expanded path in the URL. Copy it
+to share a breakdown. Links follow the latest published snapshot.
 
 For larger recordings, the publisher keeps file assets in an immutable
 parent commit so the deployed site fits the

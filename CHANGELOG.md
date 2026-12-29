@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show the pool’s type of work as a CPU-time waterfall in which each sample has one type, and name the largest cost. The elapsed-time view and the focus menu are gone.
 - Keep the default typeclass heartbeat budget finite during capture (four times Lean's) instead of lifting it: a search that natively fails at the budget and is recovered from did not end, and one capture held 80 GB.
 - Stop a capture process at a time or memory limit (`limits` in `capture`, `runProcess`).
 - Whole-pool recordings bound every file, capture a failed file again in the next pass, and publish without the few files that fail twice, naming them in the session and the coverage audit.
