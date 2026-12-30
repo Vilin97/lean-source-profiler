@@ -1,0 +1,39 @@
+name: Publish pool profile
+
+# LeanPool/lean-pool records the whole pool in its "Source profile" workflow.
+# This fetches the newest finished recording and puts it on the website.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-pool
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: main
+      - name: Fetch and publish the newest recording
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/publish-pool.py . "$RUNNER_TEMP/recording"
+      # GitHub does not rebuild the site for a push made with a workflow's token.
+      - name: Rebuild the website
+        if: steps.publish.outputs.commit != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
