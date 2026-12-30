@@ -116,6 +116,33 @@ function decode(buffer, lookup) {
   return rows.map(r => ({...r, stacks:[...r.stacks]}));
 }
 
+/** A counting run: stacks taken once per fixed number of instructions, each with the
+ *  heartbeats its thread spent since its last sample. Without a hardware counter the
+ *  samples follow CPU time and `instructions` is zero. */
+function decodeCounts(buffer, lookup) {
+  const end = buffer.length - 64;
+  if (end < 0 || end % 4) throw new Error('Invalid count recording');
+  const clock = Array.from({length:8}, (_,i) => buffer.readBigUInt64LE(end+8*i));
+  const rows = phases.map((name,i) => ({name, instructions:Number(clock[i+1]-clock[i]), cpuMs:Number(clock[i+5]-clock[i+4])/1e6,
+    samples:0, truncated:0, stacks:new Map()}));
+  if (rows.some(r => r.cpuMs < 0 || r.instructions < 0)) throw new Error('Invalid count clock');
+  for (let pos = 0; pos < end;) {
+    const header = buffer.readUInt32LE(pos), count = header >>> 8, row = rows[header & 3];
+    if (!row || count < 2 || count > 514 || pos + count * 4 > end) throw new Error('Invalid count sample');
+    const stack = [];
+    if (header & 4) row.truncated++;
+    for (let i = 1; i < count - 1; ++i) {
+      const label = lookup(buffer.readUInt32LE(pos+4*i));
+      if (label && label !== stack.at(-1)) stack.push(label);
+    }
+    const key = stackKey(stack, row.name), total = row.stacks.get(key) || [0,0];
+    total[0]++; total[1] += buffer.readUInt32LE(pos+4*(count-1));
+    row.stacks.set(key, total);
+    row.samples++; pos += count*4;
+  }
+  return rows.map(r => ({...r, stacks:[...r.stacks].map(([key,[samples,heartbeats]]) => [key,samples,heartbeats])}));
+}
+
 async function sampler(repository, output, lake, signal) {
   const root = path.resolve(__dirname, '..');
   const backend = await prepareBackend(repository, lake, root, signal);
@@ -124,6 +151,8 @@ async function sampler(repository, output, lake, signal) {
   const lookup = await symbolTable(path.join(backend.prefix, 'lib/lean/libleanshared.so'));
   const file = entry => path.join(output, 'work', entry.id + '.bin');
   await fs.mkdir(path.join(output,'work'), {recursive:true});
-  return { library, file, read: async entry => decode(await fs.readFile(file(entry)), lookup) };
+  const countFile = entry => path.join(output, 'work', entry.id + '.count.bin');
+  return { library, file, read: async entry => decode(await fs.readFile(file(entry)), lookup),
+    countFile, readCounts: async entry => decodeCounts(await fs.readFile(countFile(entry)), lookup) };
 }
-module.exports = {stackKey, category, symbolTable, decode, sampler};
+module.exports = {stackKey, category, symbolTable, decode, decodeCounts, sampler};

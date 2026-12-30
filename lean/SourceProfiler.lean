@@ -21,6 +21,8 @@ this external declaration and are never advertised as raw calibration. -/
 
 @[extern "lsp_phase"] def markPhase (_ : UInt32) : BaseIO Unit := pure ()
 
+@[extern "lsp_instructions_now"] def instructionsNow : BaseIO Nat := pure 0
+
 structure ClockMapping where
   startTime : Float
   rawStartTime : Float
@@ -112,6 +114,41 @@ def instrument (env : Environment) (sourceOnly := false) : Environment := Id.run
     { s with table := s.table.fold (init := {}) fun acc key entries =>
       acc.insert key (entries.map fun entry => { entry with value := wrapMacro entry.value }) }
   return env
+
+/-- What one command, or one linter's pass over one command, cost in a counting run. -/
+structure Cost where
+  linter : Option Name
+  range : Option Syntax.Range
+  instructions : Nat
+  heartbeats : Nat
+
+/-- Records the cost of outermost actions only, so nested commands are counted once.
+Counting runs elaborate synchronously: one action runs at a time, on one thread. -/
+def withCost (costs : IO.Ref (Array Cost)) (inside : IO.Ref Bool) (linter : Option Name)
+    (action : Command.CommandElab) : Command.CommandElab := fun stx => do
+  if ← inside.get then return ← action stx
+  inside.set true
+  let heartbeats ← IO.getNumHeartbeats
+  let instructions ← instructionsNow
+  try action stx
+  finally
+    let cost := {
+      linter, range := stx.getRange?
+      instructions := (← instructionsNow) - instructions
+      heartbeats := (← IO.getNumHeartbeats) - heartbeats }
+    costs.modify (·.push cost)
+    inside.set false
+
+/-- Wrap command elaborators and linters to count their work. Nothing inside a command
+changes, so its counts are those of the plain compiler. -/
+def instrumentCosts (env : Environment) (costs : IO.Ref (Array Cost)) : IO Environment := do
+  let inside ← IO.mkRef false
+  Command.lintersRef.modify (·.map fun linter =>
+    { linter with run := withCost costs inside (some linter.name) linter.run })
+  return Command.commandElabAttribute.ext.modifyState env fun s =>
+    { s with table := s.table.fold (init := {}) fun acc key entries =>
+      acc.insert key (entries.map fun entry =>
+        { entry with value := withCost costs inside none entry.value }) }
 
 structure Source where
   file : String
@@ -432,6 +469,26 @@ partial def visitCompact (msg : MessageData) (parent : Int := -1)
 one instance search that passes natively need more than the default and less than twice it. -/
 def typeclassBudgetFactor : Nat := 4
 
+/-- Commands by source range, and linters by name. -/
+def costsJson (fileMap : FileMap) (costs : Array Cost) : Array Json × Array Json := Id.run do
+  let mut commands := #[]
+  let mut linters : Std.HashMap Name (Nat × Nat) := {}
+  for cost in costs do
+    if let some linter := cost.linter then
+      let (instructions, heartbeats) := linters.getD linter (0, 0)
+      linters := linters.insert linter
+        (instructions + cost.instructions, heartbeats + cost.heartbeats)
+    else
+      let range := cost.range.map fun r =>
+        let start := fileMap.utf8PosToLspPos r.start
+        let stop := fileMap.utf8PosToLspPos r.stop
+        #[start.line, start.character, stop.line, stop.character]
+      commands := commands.push <| Json.arr
+        #[toJson range, toJson cost.instructions, toJson cost.heartbeats]
+  let sorted := linters.toArray.qsort fun a b => a.1.toString < b.1.toString
+  return (commands, sorted.map fun (name, instructions, heartbeats) =>
+    Json.arr #[toJson name.toString, toJson instructions, toJson heartbeats])
+
 def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") : IO UInt32 := do
   initSearchPath (← findSysroot)
   unsafe enableInitializersExecution
@@ -443,8 +500,12 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
   let clock := if native then requestedClock.getD "Lean IO.monoNanosNow"
     else "Lean IO.monoNanosNow"
   let calibrated := native && clock != "Lean IO.monoNanosNow"
-  unless mode == "compact" || mode == "detailed" || mode == "baseline" || mode == "verify" do
-    throw <| IO.userError "Capture mode must be compact, detailed or baseline."
+  unless mode == "compact" || mode == "detailed" || mode == "baseline" || mode == "verify" ||
+      mode == "count" do
+    throw <| IO.userError "Capture mode must be compact, detailed, baseline or count."
+  -- A counting run is the plain compiler on one thread. Without other threads its counts
+  -- do not depend on scheduling, and without traces they do not include the profiler's work.
+  let counting := mode == "count"
   let mainModule ← moduleNameOfFileName path none
   let setupFile := (System.FilePath.mk ".lake/build/ir") /
     (mainModule.toString.replace "." "/" ++ ".setup.json")
@@ -489,7 +550,8 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
     |>.setBool `trace.Meta.isDefEq.delta.unfoldRight (!sourceOnly)
     |>.setBool `trace.Meta.isDefEq.delta.unfoldLeftRight (!sourceOnly)
     |>.set `trace.profiler.output "__source_profiler_retained__"
-  let opts := if mode == "baseline" then baseOpts else tracedOpts
+  let opts := if counting then Lean.Elab.async.set baseOpts false
+    else if mode == "baseline" then baseOpts else tracedOpts
   if native then markPhase 0
   let startTime := (← IO.monoNanosNow).toFloat / 1000000000
   let rawStart ← if calibrated then rawNanosNow else IO.monoNanosNow
@@ -512,7 +574,9 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
   for message in messages.toList do
     IO.eprintln (← message.toString)
   if messages.hasErrors then return 1
-  let env := if mode == "baseline" then env else instrument env sourceOnly
+  let costs ← IO.mkRef #[]
+  let env ← if counting then instrumentCosts env costs
+    else pure <| if mode == "baseline" then env else instrument env sourceOnly
   let state := Command.mkState env messages opts
   let result ← IO.processCommandsIncrementally inputCtx parserState state none
   let snaps := Language.toSnapshotTree result.initialSnap
@@ -529,6 +593,15 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
     elapsed := (rawStop - rawStart).toFloat / 1000000000 }
   let clockMapping := if calibrated then some mapping else none
   let elapsedMs := (if calibrated then mapping.elapsed else stopTime - startTime) * 1000
+  if counting then
+    let (commands, linters) := costsJson inputCtx.fileMap (← costs.get)
+    IO.FS.writeFile outputFile (Json.mkObj [
+      ("kind", toJson "lean-source-profile-counts"), ("success", toJson (!hasErrors)),
+      ("sourceText", toJson input), ("elapsedMs", toJson elapsedMs),
+      ("commands", Json.arr commands), ("linters", Json.arr linters)]).compress
+    Runtime.forget result
+    Runtime.forget snaps
+    return if hasErrors then 1 else 0
   if mode == "baseline" then
     IO.FS.writeFile outputFile (Json.mkObj [
       ("success", toJson (!hasErrors)), ("leanVersion", toJson Lean.versionString),

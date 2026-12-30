@@ -14,6 +14,7 @@ FILE_FIELDS = {
     "eventCount", "thresholdMs", "leanVersion", "profilingOptions", "exporter",
     "exporterDriverSha256",
     "captureMode", "sourceClock", "configurationMode", "moduleOptions",
+    "instructions", "heartbeats",
 }
 # The only texts a file left out of the recording may carry: its diagnostics hold local paths.
 PUBLIC_ERRORS = {
@@ -154,6 +155,8 @@ def main():
     }
     if inventory.get("workMode"):
         manifest["includes"].extend(["work-wall", "work-cpu", "line-pairs-v1"])
+        if inventory.get("countMode"):
+            manifest["includes"].extend(["instructions", "heartbeats"])
         manifest["work"] = {}
         for path in sorted((destination / "data/work").glob("*.json.gz")):
             content = path.read_bytes()

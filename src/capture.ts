@@ -122,6 +122,45 @@ export async function runProcess(command: string, args: string[], cwd: string, s
   });
 }
 
+/** [range or null, instructions, heartbeats]; the range is zero-based lines and UTF-16 columns. */
+export type CommandCost = [[number, number, number, number] | null, number, number];
+/** [linter, instructions, heartbeats]. */
+export type LinterCost = [string, number, number];
+export interface Counts { elapsedMs: number; commands: CommandCost[]; linters: LinterCost[] }
+export interface CountOptions {
+  file: string; extensionRoot: string; lakePath?: string; signal?: AbortSignal; limits?: ProcessLimits;
+  /** The whole-pool sampler; without it the run counts heartbeats only. */
+  workSampler?: {library: string; output: string};
+  onLog?: (text: string) => void;
+}
+
+/** Compile a file once more without tracing, on one thread, and count what each command costs.
+ *  Unlike times, instructions and heartbeats hardly depend on the machine or on its load. */
+export async function count(options: CountOptions): Promise<Counts> {
+  const file = await fs.realpath(path.resolve(options.file));
+  const projectRoot = await findProjectRoot(file);
+  const lake = await lakeExecutable(options.lakePath);
+  const sourceBefore = await fs.readFile(file, 'utf8');
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'lean-source-counts-'));
+  try {
+    const raw = path.join(temp, 'counts.json');
+    const backend = await prepareBackend(projectRoot, lake, options.extensionRoot, options.signal, options.onLog);
+    const env = {...backend.env};
+    delete env.LSP_WORK_LIBRARY;
+    delete env.LSP_WORK_OUTPUT;
+    delete env.LSP_WORK_COUNT;
+    if (options.workSampler) {
+      env.LSP_WORK_LIBRARY = options.workSampler.library;
+      env.LSP_WORK_OUTPUT = options.workSampler.output;
+      env.LSP_WORK_COUNT = '1';
+    }
+    await runProcess(backend.executable, [file, raw, '0', 'count'], projectRoot, options.signal, options.onLog, env, false, options.limits);
+    const data = JSON.parse(await fs.readFile(raw, 'utf8'));
+    if (data.kind !== 'lean-source-profile-counts' || data.sourceText !== sourceBefore) throw new Error('The source changed while its cost was counted.');
+    return { elapsedMs: data.elapsedMs, commands: data.commands, linters: data.linters };
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+
 async function readRecording(file: string): Promise<unknown> {
   const stat = await fs.stat(file);
   if (stat.size > 150 * 1024 * 1024) throw new Error('Recording exceeds the 150 MB viewing limit. Capture with a larger internal trace threshold.');

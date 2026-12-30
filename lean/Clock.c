@@ -24,7 +24,9 @@ LEAN_EXPORT lean_obj_res lsp_raw_nanos_now(lean_obj_arg world) {
 }
 #endif
 
-/* Only the weekly Linux collector supplies this optional sampler. Keep POSIX
+static uint64_t (*lsp_instructions)(void);
+
+/* Only the whole-pool Linux collector supplies this optional sampler. Keep POSIX
  * headers and libunwind out of the portable driver and leanc's sysroot. */
 LEAN_EXPORT lean_obj_res lsp_phase(uint32_t phase, lean_obj_arg world) {
     (void)world;
@@ -39,9 +41,16 @@ LEAN_EXPORT lean_obj_res lsp_phase(uint32_t phase, lean_obj_arg world) {
             void *handle = dlopen(library, 2);
             if (!handle || !(mark = dlsym(handle, "work_phase")))
                 lean_internal_panic("Cannot load the work sampler");
+            lsp_instructions = dlsym(handle, "work_instructions");
         }
     }
     if (mark) mark(phase);
 #endif
     return lean_box(0);
+}
+
+/* Instructions so far in a counting run; zero without the sampler or a hardware counter. */
+LEAN_EXPORT lean_obj_res lsp_instructions_now(lean_obj_arg world) {
+    (void)world;
+    return lean_uint64_to_nat(lsp_instructions ? lsp_instructions() : 0);
 }

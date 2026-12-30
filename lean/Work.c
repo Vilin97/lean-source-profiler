@@ -1,14 +1,18 @@
 /* Linux whole-pool collector. The signal handler records only PCs. Symbol
  * resolution and aggregation run in the parent, outside the measured process. */
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/perf_event.h>
 #include <link.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -17,10 +21,20 @@
 #define UNW_LOCAL_ONLY
 #include <libunwind.h>
 enum { DEPTH = 512, PERIOD_US = 10000 };
+/* A counting run samples once per this many instructions, about 15 ms of work. */
+enum { PERIOD_INSTRUCTIONS = 50000000 };
 static int fd;
 static _Atomic unsigned phase, active, broken;
 static uintptr_t base, end;
 static uint64_t cpu[4];
+
+/* Counting runs (LSP_WORK_COUNT=1). `total` counts the user-space instructions
+ * of every thread; `paused` is what the sampler itself spent, to be taken off. */
+static int counting, total = -1;
+static _Atomic uint64_t paused;
+static uint64_t instructions[4];
+static uint64_t (*heartbeats)(void);
+static __thread uint64_t last_heartbeats __attribute__((tls_model("initial-exec")));
 
 static void check(int ok) {
     if (!ok) { perror("Lean CPU sampler"); exit(1); }
@@ -62,20 +76,62 @@ static int collect(unw_context_t *context, uint32_t *record, unsigned stage) {
     return count;
 }
 
+static uint64_t counted(void) {
+    uint64_t value = 0;
+    if (total >= 0 && read(total, &value, sizeof(value)) != sizeof(value)) broken = 1;
+    return value;
+}
+
+/* User-space instructions of the process so far, without the sampler's own. */
+uint64_t work_instructions(void) { return counted() - paused; }
+
 static void sample(int sig, siginfo_t *info, void *context) {
     (void)info;
     (void)sig;
     int saved = errno;
     active++;
+    uint64_t entered = counted();
     unsigned stage = phase;
     if (stage < 3) {
-        uint32_t record[DEPTH + 1];
+        uint32_t record[DEPTH + 2];
         int count = collect(context, record, stage);
+        if (counting) {
+            /* Heartbeats of this thread since its last sample. Lean can set the
+             * counter back, so a decrease counts as none. */
+            uint64_t now = heartbeats(), passed = now > last_heartbeats ? now - last_heartbeats : 0;
+            last_heartbeats = now;
+            record[count++] = passed < UINT32_MAX ? (uint32_t)passed : UINT32_MAX;
+            record[0] += 1u << 8;
+        }
         size_t bytes = count * sizeof(uint32_t);
         if (write(fd, record, bytes) != (ssize_t)bytes) broken = 1;
     }
+    if (counting) paused += counted() - entered;
     active--;
     errno = saved;
+}
+
+static int counter(uint64_t period) {
+    struct perf_event_attr event = {.type = PERF_TYPE_HARDWARE, .size = sizeof(event),
+        .config = PERF_COUNT_HW_INSTRUCTIONS, .exclude_kernel = 1, .exclude_hv = 1, .inherit = 1};
+    if (period) {
+        /* Each thread interrupts itself, at the instruction that ends its period. */
+        event.sample_period = period;
+        event.sigtrap = event.inherit_thread = event.remove_on_exec = 1;
+    }
+    return (int)syscall(SYS_perf_event_open, &event, 0, -1, -1, PERF_FLAG_FD_CLOEXEC);
+}
+
+/* Without a hardware counter (most x86 cloud machines) the run still counts
+ * heartbeats; its samples then follow CPU time and its instructions are zero. */
+static int count_instructions(struct sigaction *action) {
+    heartbeats = (uint64_t (*)(void))dlsym(RTLD_DEFAULT, "_ZN4lean18get_num_heartbeatsEv");
+    if (!heartbeats) { fprintf(stderr, "Lean's heartbeat counter is missing.\n"); exit(1); }
+    total = counter(0);
+    if (total < 0) return 0;
+    check(!sigaction(SIGTRAP, action, NULL));
+    check(counter(PERIOD_INSTRUCTIONS) >= 0);
+    return 1;
 }
 
 void work_phase(uint32_t next) {
@@ -89,17 +145,23 @@ void work_phase(uint32_t next) {
         check(unw_step(&cursor) >= 0);
         struct sigaction action = {.sa_sigaction = sample, .sa_flags = SA_RESTART | SA_SIGINFO};
         sigemptyset(&action.sa_mask);
-        check(!sigaction(SIGPROF, &action, NULL));
-        struct itimerval timer = {{0, PERIOD_US}, {0, PERIOD_US}};
-        check(!setitimer(ITIMER_PROF, &timer, NULL));
+        const char *count = getenv("LSP_WORK_COUNT");
+        counting = count && !strcmp(count, "1");
+        if (!counting || !count_instructions(&action)) {
+            check(!sigaction(SIGPROF, &action, NULL));
+            struct itimerval timer = {{0, PERIOD_US}, {0, PERIOD_US}};
+            check(!setitimer(ITIMER_PROF, &timer, NULL));
+        }
     }
     struct timespec ts;
     check(next <= 3 && !clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts));
     cpu[next] = (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+    instructions[next] = work_instructions();
     phase = next;
     if (next != 3) return;
     struct itimerval off = {0};
     check(!setitimer(ITIMER_PROF, &off, NULL));
     while (active) usleep(100);
-    check(!broken && write(fd, cpu, sizeof(cpu)) == sizeof(cpu) && !close(fd));
+    check(!broken && (!counting || write(fd, instructions, sizeof(instructions)) == sizeof(instructions)));
+    check(write(fd, cpu, sizeof(cpu)) == sizeof(cpu) && !close(fd));
 }

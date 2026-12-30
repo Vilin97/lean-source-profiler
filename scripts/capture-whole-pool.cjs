@@ -5,11 +5,11 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { isDeepStrictEqual } = require('node:util');
-const { capture, readProfile, ProcessLimitError } = require('../out/capture.js');
+const { capture, count, readProfile, ProcessLimitError } = require('../out/capture.js');
 const { discoverLeanFiles } = require('../out/collection.js');
 const { wall } = require('./work-wall.cjs');
 const { sampler } = require('./work-profile.cjs');
-const { summarize } = require('./whole-pool-summary.cjs');
+const { countTotals, summarize } = require('./whole-pool-summary.cjs');
 
 const extensionRoot = path.resolve(__dirname, '..');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -91,7 +91,8 @@ async function inventory(repository, signal) {
   }
   return { repository, commit, profilerCommit, files: count, projects: [...projects.values()], configuration,
     configurationMode: 'native-lake', captureMode: 'compact',
-    ...(process.env.LEAN_POOL_PROFILE_WORK === '1' ? {workMode:'linux-cpu-v1'} : {}), excluded: [...scope.excluded, ...excluded] };
+    ...(process.env.LEAN_POOL_PROFILE_WORK === '1' ? {workMode:'linux-cpu-v1'} : {}),
+    ...(process.env.LEAN_POOL_PROFILE_COUNTS === '1' ? {countMode:'plain-single-thread-v1'} : {}), excluded: [...scope.excluded, ...excluded] };
 }
 
 async function initialize(repository, output, signal) {
@@ -141,7 +142,21 @@ async function completed(repository, output, entry, work) {
   } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
-async function captureFile(repository, output, entry, lake, signal, limits, captureProfile = capture, work) {
+// Compile the file again without tracing and count its instructions and heartbeats.
+async function countFile(source, entry, lake, signal, limits, work) {
+  const output = work.countFile(entry);
+  await fs.rm(output, {force:true});
+  const { commands, linters } = await count({ file: source, extensionRoot, lakePath: lake, signal, limits, workSampler: {library:work.library, output} });
+  const phases = await work.readCounts(entry);
+  return { commands, linters, phases };
+}
+
+// The work a summary carries for the exporter's report of types of work.
+async function workOf(profile, entry, work, counts) {
+  return { wall:wall(profile), cpu:await work.read(entry), ...(counts && {counts:{phases:counts.phases, heartbeats:countTotals(counts).heartbeats}}) };
+}
+
+async function captureFile(repository, output, entry, lake, signal, limits, captureProfile = capture, work, counting = false) {
   if (await completed(repository, output, entry, work)) return;
   if (work) await fs.rm(work.file(entry), {force:true});
   const source = path.join(repository, entry.path), setup = setupPath(repository, entry);
@@ -151,8 +166,10 @@ async function captureFile(repository, output, entry, lake, signal, limits, capt
     workSampler: work && {library:work.library, output:work.file(entry)} });
   if (profile.moduleSetup?.mode !== 'lake' || setupBefore !== await fileDigest(setup)) throw new Error('Capture did not retain its native module setup.');
   if (digest(profile.sourceText) !== entry.sha256) throw new Error('Captured source does not match the inventory.');
-  const summary = summarize(profile, entry);
-  if (work) summary.work = {wall:wall(profile), cpu:await work.read(entry)};
+  const counts = counting ? await countFile(source, entry, lake, signal, limits, work) : undefined;
+  if (counts && (setupBefore !== await fileDigest(setup) || await fileDigest(source) !== entry.sha256)) throw new Error('Source or setup changed before its cost was counted.');
+  const summary = summarize(profile, entry, counts);
+  if (work) summary.work = await workOf(profile, entry, work, counts);
   await writeJson(summaryPath(output, entry), summary);
   await writeJson(receiptPath(output, entry), {
     ...(work && {workSha256:await fileDigest(work.file(entry))}),
@@ -187,7 +204,12 @@ async function audit(repository, output, expected, signal, failures = new Map(),
 
 async function finish(repository, output, expected, signal, errors = [], limits = bounds(), work) {
   const failures = new Map(errors.map(error => [error.path, REASONS[error.reason] ?? REASONS.error]));
-  const checked = await audit(repository, output, expected, signal, failures, work), completedAt = now();
+  await conclude(output, expected, await audit(repository, output, expected, signal, failures, work), limits);
+}
+
+/** Write the overview and the coverage of a recording whose files have all been checked. */
+async function conclude(output, expected, checked, limits) {
+  const completedAt = now();
   const failed = checked.entries.filter(entry => entry.status === 'error').map(({ path, error }) => ({ path, error }));
   const { startedAt } = await readJson(path.join(output, 'run.json'));
   const session = { schemaVersion: 2, kind: 'lean-source-profile-session', startedAt, completedAt, status: 'complete',
@@ -296,5 +318,6 @@ async function main() {
   await capturePool(path.resolve(args[0]), path.resolve(args[1]), process.env.LAKE || 'lake', controller.signal);
 }
 
-module.exports = { inventory, capturePool, audit, completed, buildProject, bounds, refusal };
+module.exports = { inventory, capturePool, captureFile, conclude, audit, completed, buildProject, bounds, refusal,
+  setupPath, summaryPath, writeJson, readJson, fileDigest, now, REASONS };
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode ||= 1; });

@@ -24,6 +24,32 @@ def assignments(work):
             yield "cpu", name + "/" + (path or "Unclassified"), ms * count / n, count
 
 
+    yield from counted(work.get("counts"))
+
+
+def counted(counts):
+    """Divide a counting run's totals over its stacks, like CPU time over its samples."""
+    if counts is None:
+        return
+    for row in counts["phases"]:
+        name, instructions, n = row["name"], row["instructions"], row["samples"]
+        if n != sum(count for _, count, _ in row["stacks"]) or not 0 <= row["truncated"] <= n:
+            raise ValueError("Inconsistent count samples")
+        if instructions and not n:
+            yield "instructions", name + "/No samples", instructions, 0
+        for path, count, _ in row["stacks"] if instructions else []:
+            yield "instructions", name + "/" + (path or "Unclassified"), instructions * count / n, count
+    # Only elaboration has a heartbeat total, so only its samples share it.
+    stacks = counts["phases"][-1]["stacks"]
+    sampled = sum(heartbeats for _, _, heartbeats in stacks)
+    if counts["heartbeats"] and not sampled:
+        yield "heartbeats", "Frontend/No samples", counts["heartbeats"], 0
+    for path, count, heartbeats in stacks if sampled else []:
+        if heartbeats:
+            yield ("heartbeats", "Frontend/" + (path or "Unclassified"),
+                   counts["heartbeats"] * heartbeats / sampled, count)
+
+
 class WorkReport:
     """Intern common paths once and load only one project's files on demand."""
 

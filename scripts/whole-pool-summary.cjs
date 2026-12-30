@@ -124,7 +124,43 @@ function allocateSourceTime(profile, frontendStart) {
   return allocation;
 }
 
-function summarize(profile, entry) {
+const total = (rows, index) => rows.reduce((sum, row) => sum + row[index], 0);
+
+/** Give each command's counts to the declaration it defines, or to the one around it.
+ *  A command with several declarations, such as `mutual`, goes to the first. */
+function chargeCommands(groups, other, commands) {
+  const located = groups.filter(group => group.range), owner = declarationOwner(located);
+  for (const [span, instructions, heartbeats] of commands) {
+    let target = other;
+    if (span) {
+      const range = { start: { line: span[0], character: span[1] }, end: { line: span[2], character: span[3] } };
+      let low = 0, high = located.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (positionCompare(located[middle].range.start, range.start) < 0) low = middle + 1; else high = middle;
+      }
+      let first;
+      for (let index = low; index < located.length && positionCompare(located[index].range.start, range.end) < 0; index++) {
+        const group = located[index];
+        if (!contains(range, group.range)) continue;
+        if (first && positionCompare(first.range.start, group.range.start) < 0) break;
+        first = group; // same start: the later one is the longer one
+      }
+      target = first || owner(range) || other;
+    }
+    target.instructions = (target.instructions || 0) + instructions;
+    target.heartbeats = (target.heartbeats || 0) + heartbeats;
+  }
+}
+
+/** Totals of a counting run. Only commands and linters have heartbeats: loading imports is not
+ *  budgeted by Lean, and parsing is left out. Instructions are absent without a hardware counter. */
+function countTotals(counts) {
+  const instructions = total(counts.phases.map(phase => [phase.instructions]), 0);
+  return { ...(instructions && { instructions }), heartbeats: total(counts.commands, 2) + total(counts.linters, 2) };
+}
+
+function summarize(profile, entry, counts) {
   const groups = declarationGroups(profile, entry.path), owner = declarationOwner(groups);
   const other = { name: 'Other source scopes', kind: 'declaration', value: 0, sourceValue: 0, children: [] };
   const lines = profile.sourceText.split(/\r?\n/), anchors = new Map();
@@ -145,10 +181,20 @@ function summarize(profile, entry) {
     if (!group.value) group.attributionStatus = 'no-separate-timing';
     delete group.names;
   }
-  if (other.value) groups.push(other);
+  if (counts) chargeCommands(groups, other, counts.commands);
+  if (other.value || other.heartbeats || other.instructions) groups.push(other);
   for (const group of groups) group.children.sort((a, b) => a.line - b.line);
-  groups.push({ name: 'Imports and unrecorded frontend', kind: 'declaration', value: Math.max(0, profile.elapsedMs - sourceValue), sourceValue: 0, children: [] });
-  return { id: entry.id, name: entry.path.split('/').at(-1), kind: 'file', path: entry.path,
+  const rest = { name: 'Imports and unrecorded frontend', kind: 'declaration', value: Math.max(0, profile.elapsedMs - sourceValue), sourceValue: 0, children: [] };
+  const totals = counts && countTotals(counts);
+  if (counts) {
+    const linters = { name: 'Linters', kind: 'declaration', value: 0, sourceValue: 0, attributionStatus: 'no-separate-timing',
+      instructions: total(counts.linters, 1), heartbeats: total(counts.linters, 2), children: [] };
+    groups.push(linters);
+    if (totals.instructions) rest.instructions = Math.max(0, totals.instructions - total(counts.commands, 1) - linters.instructions);
+    else for (const group of groups) delete group.instructions;
+  }
+  groups.push(rest);
+  return { ...totals, id: entry.id, name: entry.path.split('/').at(-1), kind: 'file', path: entry.path,
     value: profile.elapsedMs, sourceValue, captureWallMs: profile.captureWallMs, eventCount: profile.nodes.length,
     thresholdMs: profile.thresholdMs, leanVersion: profile.leanVersion, captureMode: profile.captureMode,
     sourceClock: profile.sourceClock, configurationMode: profile.moduleSetup?.mode,
@@ -156,4 +202,4 @@ function summarize(profile, entry) {
     exporterDriverSha256: profile.driverSha256, source: profile.sourceText, children: groups };
 }
 
-module.exports = { allocateSourceTime, summarize };
+module.exports = { allocateSourceTime, countTotals, summarize };
