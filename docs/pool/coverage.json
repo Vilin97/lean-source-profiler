@@ -1,22 +1,53 @@
 {
-  "checkedAt": "2026-12-22T00:33:14.160Z",
+  "checkedAt": "2026-12-30T14:20:42.513Z",
   "result": "PASS",
-  "expected": 93147,
-  "filesystemFiles": 93147,
-  "successful": 93147,
+  "expected": 124168,
+  "filesystemFiles": 124168,
+  "successful": 124168,
   "failed": 0,
   "failedFiles": [],
+  "uncountedFiles": [
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/New/Exchange/StableSpaces.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/CM/Sigma/CurveTheta.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/ClassField/Places/TameInertia.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/Cohomology/Duality/Contraction.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/Feige/InsertionCommonLaw.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/Shimura/Eigenspace/EigenQuotient.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/General/Analysis/FundamentalDomain.lean",
+      "reason": "Its single-threaded compilation failed."
+    }
+  ],
   "limits": {
     "fileSeconds": 1800,
     "fileMemoryBytes": 17179869184,
-    "maxFailedFiles": 10
+    "maxFailedFiles": 10,
+    "maxUncountedFiles": 100
   },
   "missing": [],
   "unexpected": [],
   "allSourcesUnchanged": true,
   "allSummariesMatchRecordings": true,
   "allProjectBuildsPassed": true,
-  "projectGroups": 538,
-  "sessionCompletedAt": "2026-12-22T00:33:14.160Z",
-  "commit": "d8b1f8b63e0d84c0b64824e92f8e09df447e01ca"
+  "projectGroups": 672,
+  "sessionCompletedAt": "2026-12-30T14:20:42.513Z",
+  "commit": "c4eab1f441925abdcacacc852f5a41f27e72a239"
 }

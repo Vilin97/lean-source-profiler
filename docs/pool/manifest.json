@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "kind": "leanpool-public-source-profile",
-  "builtAt": "2026-12-22T00:57:10.696008+00:00",
-  "commit": "d8b1f8b63e0d84c0b64824e92f8e09df447e01ca",
-  "profilerCommit": "d85445ee41e7b3c25a02c4925b45ca8624387219",
-  "fileCount": 93147,
+  "builtAt": "2026-12-30T14:30:21.187182+00:00",
+  "commit": "c4eab1f441925abdcacacc852f5a41f27e72a239",
+  "profilerCommit": "249d92271cfc2fdfb3389c9e9a11762f2644242f",
+  "fileCount": 124168,
   "failedFileCount": 0,
-  "projectGroups": 538,
-  "startedAt": "2026-12-15T18:34:09.518Z",
-  "completedAt": "2026-12-22T00:33:14.160Z",
-  "elapsedMs": 539944642,
+  "projectGroups": 672,
+  "startedAt": "2026-12-30T09:38:47.315Z",
+  "completedAt": "2026-12-30T14:20:42.513Z",
+  "elapsedMs": 16915198,
   "overview": {
-    "bytes": 6531482,
-    "sha256": "07c9747bde6c3bb41380d749f2b985fd443cc8d8253279c53b99557e5928b432"
+    "sha256": "b93a3a8fe0f9a376e325c183768ee0b468ee5be3144c36bb5b80f8fd19857637",
+    "bytes": 10548034
   },
   "includes": [
     "projects",
@@ -20,10 +20,12 @@
     "files",
     "declarations",
     "source-lines",
-    "work-wall",
     "work-cpu",
-    "line-pairs-v1"
+    "line-pairs-v1",
+    "instructions",
+    "heartbeats"
   ],
   "rawOperationTracesIncluded": false,
-  "dataCommit": "ee2913be952686098a6870b981ae23e199a0920a"
+  "dataCommit": "857539fac834d1e8fcce64f4aebd2e81395ac437",
+  "recordingRun": 52721464843
 }
