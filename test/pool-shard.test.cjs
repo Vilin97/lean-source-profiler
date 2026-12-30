@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { divide, merge } = require('../scripts/pool-shard.cjs');
+const { divide, guardMemory, merge } = require('../scripts/pool-shard.cjs');
 const { parseHeader, Modules, importArtifacts } = require('../scripts/module-setup.cjs');
 const { decodeCounts } = require('../scripts/work-profile.cjs');
 const { summarize } = require('../scripts/whole-pool-summary.cjs');
@@ -55,6 +55,22 @@ test('division assigns each file once and evens out the cost', () => {
   const costs = shards.map(shard => shard.seconds);
   assert.ok(Math.max(...costs) < 1.2 * Math.min(...costs), costs.join(' '));
   assert.equal(divide(projects, seconds, 1000).length, 150);
+});
+
+test('a capture is stopped only while memory is short, and one at a time', async () => {
+  let free = 5, stops = [];
+  const guard = guardMemory(async () => free, async reason => { stops.push(reason); return { pid: 1, bytes: 3 }; }, 2, 10);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(stops.length, 0);
+  free = 1;
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(stops.length, 1, 'the memory of the first is still being freed');
+  free = 5;
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(guard.stopped(), 1);
+  guard.end(); free = 1;
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(stops.length, 1, 'nothing is stopped after the end');
 });
 
 test('count recordings keep instructions, heartbeats and stacks per phase', () => {

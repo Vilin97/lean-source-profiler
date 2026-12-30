@@ -50,7 +50,7 @@ async function lakeExecutable(configured?: string): Promise<string> {
 export interface ProcessLimits {
   /** Wall-clock seconds. */
   seconds?: number;
-  /** Anonymous resident memory of the process, in bytes. Enforced on Linux only. */
+  /** Anonymous memory of the process, resident or swapped, in bytes. Enforced on Linux only. */
   memoryBytes?: number;
 }
 /** A process was stopped because it passed a limit; `limit` says which. */
@@ -59,12 +59,28 @@ export class ProcessLimitError extends Error {
 }
 const MEMORY_POLL_MS = 500;
 
-/** Anonymous resident memory in bytes, or undefined where the kernel does not report it. */
+/** Anonymous memory in bytes, resident or swapped, or undefined where the kernel does not report it. */
 async function anonymousMemory(pid: number): Promise<number | undefined> {
   try {
-    const match = /^RssAnon:\s+(\d+) kB$/m.exec(await fs.readFile(`/proc/${pid}/status`, 'utf8'));
-    return match ? Number(match[1]) * 1024 : undefined;
+    const sizes = [...(await fs.readFile(`/proc/${pid}/status`, 'utf8')).matchAll(/^(?:RssAnon|VmSwap):\s+(\d+) kB$/gm)];
+    return sizes.length ? sizes.reduce((sum, size) => sum + Number(size[1]) * 1024, 0) : undefined;
   } catch { return undefined; } // exited, or not Linux
+}
+
+/** The running processes that have limits. */
+const limited = new Map<number, (error: ProcessLimitError) => void>();
+/**
+ * Stop the process that holds the most memory, of those running with limits. For a machine that
+ * is about to run out: it would otherwise stall as a whole. Returns the memory the process held.
+ */
+export async function stopLargest(reason: string): Promise<{ pid: number; bytes: number } | undefined> {
+  let largest: { pid: number; bytes: number } | undefined;
+  for (const pid of limited.keys()) {
+    const bytes = await anonymousMemory(pid);
+    if (bytes !== undefined && bytes > (largest?.bytes ?? -1)) largest = { pid, bytes };
+  }
+  if (largest) limited.get(largest.pid)?.(new ProcessLimitError(`Stopped at ${(largest.bytes / 2 ** 30).toFixed(1)} GiB of memory: ${reason}`, 'memory'));
+  return largest;
 }
 
 export async function runProcess(command: string, args: string[], cwd: string, signal?: AbortSignal, onLog?: (s: string) => void, env?: NodeJS.ProcessEnv, stdoutOnly=false, limits?: ProcessLimits): Promise<string> {
@@ -84,6 +100,7 @@ export async function runProcess(command: string, args: string[], cwd: string, s
     // A process over a limit is not asked to stop: one that is out of memory may never answer.
     const stop = (error: ProcessLimitError) => { if (!stopped) { stopped = error; kill('SIGKILL'); } };
     signal?.addEventListener('abort', abort, { once: true });
+    if (limits && child.pid) limited.set(child.pid, stop);
     if (limits?.seconds !== undefined) {
       const seconds = limits.seconds;
       timeLimit = setTimeout(() => stop(new ProcessLimitError(`Stopped after ${seconds} seconds: over the time limit.`, 'time')), seconds * 1000);
@@ -106,6 +123,7 @@ export async function runProcess(command: string, args: string[], cwd: string, s
       if (killTimer) clearTimeout(killTimer);
       if (timeLimit) clearTimeout(timeLimit);
       if (memoryPoll) clearInterval(memoryPoll);
+      if (child.pid) limited.delete(child.pid);
       if (error) reject(error); else resolve(stdoutOnly?stdout:tail);
     };
     const log = (chunk: Buffer) => {

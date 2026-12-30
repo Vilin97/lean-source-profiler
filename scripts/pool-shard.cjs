@@ -10,7 +10,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const zlib = require('node:zlib');
-const { ProcessLimitError } = require('../out/capture.js');
+const { setTimeout: delay } = require('node:timers/promises');
+const { ProcessLimitError, stopLargest } = require('../out/capture.js');
 const pool = require('./capture-whole-pool.cjs');
 const { sampler } = require('./work-profile.cjs');
 const { Modules, completeSetup } = require('./module-setup.cjs');
@@ -87,6 +88,34 @@ function processor() {
   try { return /^Model name:\s*(.+)$/m.exec(execFileSync('lscpu', { encoding: 'utf8' }))?.[1]; } catch { return undefined; }
 }
 
+// Below the first, a capture is stopped; captures only start above the second.
+const MEMORY_FLOOR = 2 * 2 ** 30, MEMORY_TO_START = 4 * 2 ** 30;
+
+/** Memory in bytes the machine can still hand out without swapping. */
+async function freeMemory() {
+  try { return Number(/^MemAvailable:\s+(\d+) kB$/m.exec(await fs.readFile('/proc/meminfo', 'utf8'))[1]) * 1024; }
+  catch { return Infinity; } // not Linux
+}
+
+/** Stop the largest capture whenever memory runs short: a machine that runs out is lost with its whole share. */
+function guardMemory(free = freeMemory, stop = stopLargest, floor = MEMORY_FLOOR, period = 500) {
+  let busy = false, stopped = 0;
+  const timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const left = await free();
+      if (left >= floor) return;
+      const largest = await stop(`the machine had ${(left / 2 ** 30).toFixed(1)} GiB left.`);
+      if (!largest) return;
+      stopped++;
+      // Freeing many gigabytes takes a moment. Stopping another capture meanwhile would be a waste.
+      for (let wait = 0; wait < 20 && await free() < floor; wait++) await delay(period / 5);
+    } finally { busy = false; }
+  }, period);
+  return { stopped: () => stopped, end: () => clearInterval(timer) };
+}
+
 async function captureShard(repository, plans, output, index, signal) {
   const expected = await readJson(path.join(plans, 'inventory.json')), shard = (await readJson(path.join(plans, 'shards.json')))[index];
   if (!shard) throw new Error('No shard ' + index);
@@ -116,21 +145,28 @@ async function captureShard(repository, plans, output, index, signal) {
       if (++done % 50 === 0) console.log(`${pool.now()} captured ${done}/${entries.length}`);
     }
   }
-  const failed = [], queue = [...entries];
-  await Promise.all(Array.from({ length: jobs }, async () => {
-    for (let entry; (entry = queue.shift());) {
-      if (await attempt(entry)) failed.push(entry);
-      // So many failures are the machine's fault or the profiler's: stop before they take hours.
-      if (failed.length > 2 * limits.maxFailedFiles) throw new Error(`${failed.length} files failed capture on this machine.`);
+  const failed = [], queue = [...entries], guard = guardMemory();
+  let running = 0, broken = 0;
+  try {
+    await Promise.all(Array.from({ length: jobs }, async () => {
+      for (let entry; (entry = queue.shift());) {
+        while (running && await freeMemory() < MEMORY_TO_START) await delay(500);
+        running++;
+        const error = await attempt(entry).finally(() => { running--; });
+        if (!error) continue;
+        failed.push(entry);
+        // So many failures are the machine's fault or the profiler's: stop before they take hours.
+        if (error.reason !== 'memory' && ++broken > 2 * limits.maxFailedFiles) throw new Error(`${broken} files failed capture on this machine.`);
+      }
+    }));
+    // A file that needs most of the machine's memory gets it to itself.
+    for (const entry of failed) {
+      const error = await attempt(entry);
+      if (error) errors.push(error);
     }
-  }));
-  // A file that needs most of the machine's memory gets it to itself.
-  for (const entry of failed) {
-    const error = await attempt(entry);
-    if (error) errors.push(error);
-  }
+  } finally { guard.end(); }
   await writeJson(path.join(output, 'shard.json'), { index, commit: expected.commit, profilerCommit: expected.profilerCommit, startedAt, completedAt: pool.now(),
-    machine: { cpu: processor(), arch: process.arch, jobs }, retried: failed.length, files, seconds, errors });
+    machine: { cpu: processor(), arch: process.arch, jobs }, retried: failed.length, stoppedForMemory: guard.stopped(), files, seconds, errors });
   return { captured: Object.keys(files).length, errors };
 }
 
@@ -179,5 +215,5 @@ async function main([command, ...args]) {
   else throw new Error('Usage: pool-shard.cjs plan REPOSITORY PLAN SHARDS [PROJECTS] | capture REPOSITORY PLAN OUTPUT INDEX | merge PLAN PARTS OUTPUT');
 }
 
-module.exports = { estimates, divide, plan, captureShard, merge };
+module.exports = { estimates, divide, plan, guardMemory, captureShard, merge };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
