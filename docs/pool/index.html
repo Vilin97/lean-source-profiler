@@ -5,8 +5,8 @@
 <a id="source" href="./">Source files</a>
 <a id="work" href="./?view=work">Type of work</a>
 </nav><p id="progress" role="status">Reading the recording…</p></header>
-<main><div id="source-tools" class="toolbar" hidden><label>Width measures <select id="metric"><option value="sourceValue">Source-attributed time</option><option value="lines">LOC</option></select></label><button id="refresh">Reload snapshot</button></div>
-<div id="work-tools" class="toolbar" hidden><label>Project <select id="project"></select></label></div>
+<main><div id="source-tools" class="toolbar" hidden><label>Width measures <select id="metric"><option value="sourceValue">Source-attributed time</option><option value="instructions" hidden disabled>CPU instructions</option><option value="heartbeats" hidden disabled>Heartbeats</option><option value="lines">LOC</option></select></label><button id="refresh">Reload snapshot</button></div>
+<div id="work-tools" class="toolbar" hidden><label id="measure-label" hidden>Width measures <select id="measure"></select></label><label>Project <select id="project"></select></label></div>
 <p id="method" class="method"></p>
 <nav id="breadcrumbs" aria-label="Drill-down location"></nav><div id="selection"></div><p id="finding"></p><div id="flame" aria-label="Drill-down flame graph"></div><p id="graph-note" class="muted"></p>
 <div class="lower"><section><h2 id="children-title">Projects</h2><label class="search">Find in this level <input id="search" type="search" placeholder="Name or path"></label><div id="children"></div></section><section id="detail"></section></div>
@@ -18,8 +18,8 @@ active.setAttribute('aria-current','page');
 document.title=active.textContent+' · LeanPool · Lean Source Profiler';
 document.getElementById(view+'-tools').hidden=false;
 try {
-  if (work) await import('./work.js?v=waterfall-1');
-  else await import('./app.js?v=combined-1');
+  if (work) await import('./work.js?v=counts-1');
+  else await import('./app.js?v=counts-1');
 } catch {
   document.getElementById('progress').textContent='Could not load the profiler. Please reload the page.';
 }

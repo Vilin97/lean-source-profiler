@@ -23,7 +23,6 @@ def assignments(work):
                 raise ValueError("Invalid sample weight")
             yield "cpu", name + "/" + (path or "Unclassified"), ms * count / n, count
 
-
     yield from counted(work.get("counts"))
 
 

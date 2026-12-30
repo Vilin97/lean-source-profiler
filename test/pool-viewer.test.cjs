@@ -228,3 +228,29 @@ test('weekly explorer contains both views and keeps legacy work bookmarks', () =
   assert.equal(redirected.searchParams.get('view'),'work');
   assert.deepEqual(redirected.searchParams.getAll('step'),['A','B']);
 });
+
+test('counted costs sum through folders and stop at declarations', () => {
+  const counted = JSON.parse(JSON.stringify(data));
+  Object.values(counted.files).forEach((file, i) => Object.assign(file, { instructions: 1e9 * (i + 1), heartbeats: 2e6 }));
+  const context = viewer(counted);
+  assert.deepEqual([vm.runInContext('root.instructions', context), vm.runInContext('root.heartbeats', context)], [1e10, 8e6]);
+  vm.runInContext('metric="instructions"', context);
+  assert.equal(vm.runInContext('formatValue(weight(root))', context), '10.00 G instructions');
+  vm.runInContext('metric="heartbeats";file=findFile("LeanPool/Example/Sub/A.lean");file.children=[{kind:"declaration",name:"a",heartbeats:5000,file,parent:file,children:[{kind:"line"}]},{kind:"declaration",name:"b",sourceValue:3,file,parent:file,children:[]}];', context);
+  assert.equal(vm.runInContext('formatValue(weight(root))', context), '8.00 K heartbeats', 'in the unit of maxHeartbeats');
+  assert.equal(vm.runInContext('childrenOf(file).length', context), 1);
+  assert.equal(vm.runInContext('childrenOf(file.children[0]).length', context), 0);
+  assert.equal(vm.runInContext('visible({kind:"line",parent:file.children[0],file})===file.children[0]', context), true);
+});
+
+test('work view measures only what the recording has', () => {
+  const context = workViewer();
+  context.document = { getElementById: () => ({}) };
+  vm.runInContext('report={keys:[["cpu","Imports/A"],["heartbeats","Frontend/Tactic execution"],["wall","Imports"]]}', context);
+  context.choose('heartbeats');
+  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), [undefined, 'Elaboration/Other tactic work', undefined]);
+  assert.equal(vm.runInContext('format(2500000)', context), '2.50 K heartbeats');
+  context.choose('cpu');
+  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), ['Imports', undefined, undefined]);
+  assert.equal(vm.runInContext('format(1500)', context), '1.50 s');
+});

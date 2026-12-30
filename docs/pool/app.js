@@ -6,14 +6,20 @@ const duration=n=>n>=3600000?(n/3600000).toFixed(2)+' h':n>=60000?(n/60000).toFi
 const radar=()=>overview?.kind==='radar-benchmark';
 const libraryName=()=>overview?.name||overview?.library||'LeanPool';
 const recordedName=()=>libraryName()==='LeanPool'?'pool':libraryName();
+const counted=()=>metric==='instructions'||metric==='heartbeats';
+function scaled(n,unit){
+  for(const [scale,prefix] of [[1e12,'T'],[1e9,'G'],[1e6,'M'],[1e3,'K']])if(n>=scale)return (n/scale).toFixed(2)+' '+prefix+' '+unit;
+  return Math.round(n).toLocaleString()+' '+unit;
+}
 function formatValue(n){
   if(metric==='lines')return n.toLocaleString()+' LOC';
-  if(!radar())return duration(n);
-  for(const [scale,unit] of [[1e12,'T'],[1e9,'G'],[1e6,'M'],[1e3,'K']])if(n>=scale)return (n/scale).toFixed(2)+' '+unit+' instructions';
-  return n.toLocaleString()+' instructions';
+  if(metric==='heartbeats')return scaled(n/1000,'heartbeats');
+  return radar()||metric==='instructions'?scaled(n,'instructions'):duration(n);
 }
 const weight=n=>n[metric]||0;
-const childrenOf=n=>metric==='lines'&&n.kind==='file'?[]:n.children;
+// Lines are counted per file and costs per declaration; only time reaches source lines.
+const childrenOf=n=>metric==='lines'&&n.kind==='file'||counted()&&n.kind==='declaration'?[]
+  :counted()?n.children.filter(child=>child.kind!=='declaration'||weight(child)>0):n.children;
 function element(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
 function snapshotUrl(asset,revision){
   // Only file details may move to an immutable recording commit.
@@ -34,17 +40,18 @@ async function api(route){
 function attach(parent,child){child.parent=parent;parent.children.push(child);return child;}
 function buildTree(data){
   if(radar())return buildRadarTree(data);
-  const pool={name:libraryName(),kind:'pool',children:[],value:0,sourceValue:0,lines:0};
+  const none={value:0,sourceValue:0,lines:0,instructions:0,heartbeats:0};
+  const pool={name:libraryName(),kind:'pool',children:[],...none};
   const projects=new Map();
-  for(const item of data.inventory){const project=attach(pool,{name:item.name,kind:'project',children:[],value:0,sourceValue:0,planned:item.files,lines:0,completed:0});projects.set(item.name,project);}
+  for(const item of data.inventory){const project=attach(pool,{name:item.name,kind:'project',children:[],...none,planned:item.files,completed:0});projects.set(item.name,project);}
   for(const [path,file] of Object.entries(data.files)){
     const fullPieces=path.split('/'),pieces=fullPieces.slice(1);
     const group=data.library==='Mathlib'&&fullPieces.length<=2?'Root':pieces[0]?.replace(/\.lean$/,'');
     const project=projects.get(group);if(!project)throw Error('Unknown inventory group for '+path);
     project.completed++;let parent=project;
-    for(const folder of pieces.slice(1,-1)){let next=parent.children.find(n=>n.kind==='folder'&&n.name===folder);if(!next)next=attach(parent,{name:folder,kind:'folder',children:[],value:0,sourceValue:0,lines:0});parent=next;}
+    for(const folder of pieces.slice(1,-1)){let next=parent.children.find(n=>n.kind==='folder'&&n.name===folder);if(!next)next=attach(parent,{name:folder,kind:'folder',children:[],...none});parent=next;}
     const leaf=attach(parent,{...file,name:fullPieces.at(-1),kind:'file',path,children:[],loaded:false});
-    for(let ancestor=parent;ancestor;ancestor=ancestor.parent){ancestor.value+=leaf.value;ancestor.sourceValue+=leaf.sourceValue;ancestor.lines+=leaf.lines||0;}
+    for(let ancestor=parent;ancestor;ancestor=ancestor.parent)for(const name in none)ancestor[name]+=leaf[name]||0;
   }
   return pool;
 }
@@ -88,8 +95,8 @@ function drawFlame(){
     button.onclick=()=>navigate(node);button.onmousemove=e=>tip(e,node);button.onmouseleave=()=>{$('tooltip').hidden=true;};chart.append(button);
     let x=left;for(const child of [...childrenOf(node)].sort((a,b)=>weight(b)-weight(a))){const w=weight(node)?width*weight(child)/weight(node):0;draw(child,x,w,level+1);x+=w;}
   }
-  if(total>0)draw(current,0,100,0);else chart.append(element('p',metric==='lines'?'No source lines at this level.':'No measured time at this level yet.'));
-  chart.style.height=(deepest+1)*36+'px';$('graph-note').textContent=metric==='lines'?'Click a bar to descend through folders to files. LOC widths stop at files; narrow bars are also listed below.':radar()?'Click a bar to descend through folders to files. Radar measurements stop at files; narrow bars are also listed below.':'Click a bar to descend. Files load declarations and source lines on demand; narrow bars are also listed below.';
+  if(total>0)draw(current,0,100,0);else chart.append(element('p',metric==='lines'?'No source lines at this level.':counted()?'Nothing was counted here.':'No measured time at this level yet.'));
+  chart.style.height=(deepest+1)*36+'px';$('graph-note').textContent=metric==='lines'?'Click a bar to descend through folders to files. LOC widths stop at files; narrow bars are also listed below.':radar()?'Click a bar to descend through folders to files. Radar measurements stop at files; narrow bars are also listed below.':counted()?'Click a bar to descend to files and declarations. Narrow bars are also listed below.':'Click a bar to descend. Files load declarations and source lines on demand; narrow bars are also listed below.';
 }
 function renderList(){
   const filter=$('search').value.toLowerCase(),list=$('children');list.replaceChildren();
@@ -99,9 +106,9 @@ function renderList(){
     if(node.kind==='project')label.append(element('small',`${node.completed.toLocaleString()} / ${node.planned.toLocaleString()} files · ${node.lines.toLocaleString()} source lines`));
     if(radar()&&node.kind==='folder')label.append(element('small',`${node.fileCount.toLocaleString()} measured files · ${node.lines.toLocaleString()} lines`));
     if(node.kind==='file')label.append(element('small',node.path));
-    const time=element('span',node.attributionStatus==='no-separate-timing'?'No separate timing':formatValue(weight(node)),'time');button.append(label,time);button.onclick=()=>navigate(node);list.append(button);
+    const time=element('span',!counted()&&node.attributionStatus==='no-separate-timing'?'No separate timing':formatValue(weight(node)),'time');button.append(label,time);button.onclick=()=>navigate(node);list.append(button);
   }
-  if(!children.length)list.append(element('p',metric==='lines'&&current.kind==='file'?'LOC counts the whole file. Switch to source-attributed time to explore declaration and line timings.':radar()?'Radar provides whole-file measurements; declarations and individual lines were not timed.':current.kind==='line'?'Selected source line.':current.kind==='project'?'This project is queued for capture.':'No child entries for this selection.','muted'));
+  if(!children.length)list.append(element('p',metric==='lines'&&current.kind==='file'?'LOC counts the whole file. Switch to source-attributed time to explore declaration and line timings.':radar()?'Radar provides whole-file measurements; declarations and individual lines were not timed.':counted()&&current.kind==='declaration'?'Costs are counted per declaration, not per line.':current.kind==='line'?'Selected source line.':current.kind==='project'?'This project is queued for capture.':'No child entries for this selection.','muted'));
   $('children-title').textContent=current.kind==='pool'?(radar()?'Folders and root files':'Projects'):current.kind==='file'?(radar()||metric==='lines'?'File measurements':'Declarations'):current.kind==='declaration'?'Source lines':'Within '+current.name;
 }
 function workLink(node){
@@ -115,13 +122,17 @@ function workLink(node){
 function render(){
   const work=$('work');
   if(work && !radar())work.href=workLink(current);
-  if($('method'))$('method').textContent=metric==='lines'?'LOC counts physical source lines, including blank lines and comments. A final newline does not add an extra line. Folder and project widths sum their files; counts stop at files.':'Widths partition elapsed time without counting overlapping events twice. Concurrent source threads share overlapping time equally; the deepest active event in each thread is assigned to its source start line. This is an attribution view, not CPU sampling or an independent timer for each line.';
+  if($('method'))$('method').textContent=metric==='lines'?'LOC counts physical source lines, including blank lines and comments. A final newline does not add an extra line. Folder and project widths sum their files; counts stop at files.':metric==='instructions'?'Widths show CPU instructions from a second compilation without tracing, on one thread. They hardly change with the machine’s speed or load. Every file includes loading its own imports.':metric==='heartbeats'?'Widths show Lean heartbeats from a second compilation without tracing, on one thread, in the unit of maxHeartbeats. They measure elaboration and linters, not loading imports, and repeat almost exactly.':'Widths partition elapsed time without counting overlapping events twice. Concurrent source threads share overlapping time equally; the deepest active event in each thread is assigned to its source start line. This is an attribution view, not CPU sampling or an independent timer for each line.';
   $('tooltip').hidden=true;const breadcrumbs=$('breadcrumbs');breadcrumbs.replaceChildren();
   ancestry(current).forEach((node,i)=>{if(i)breadcrumbs.append(element('span','/'));const b=element('button',node.name);b.onclick=()=>navigate(node);breadcrumbs.append(b);});
-  $('selection').replaceChildren(element('strong',current.name),element('span',current.attributionStatus==='no-separate-timing'?'No separate timing':`${formatValue(weight(current))} · ${weight(root)?(100*weight(current)/weight(root)).toFixed(2):0}% of recorded ${recordedName()}`));
+  $('selection').replaceChildren(element('strong',current.name),element('span',!counted()&&current.attributionStatus==='no-separate-timing'?'No separate timing':`${formatValue(weight(current))} · ${weight(root)?(100*weight(current)/weight(root)).toFixed(2):0}% of recorded ${recordedName()}`));
   drawFlame();renderList();renderDetail();
 }
-async function navigate(node){if(metric==='lines')node=sourceFile(node)||node;const request=++sequence;try{if(node.kind==='file')await loadFile(node);if(request!==sequence)return;current=node;$('search').value='';render();}catch(error){if(request===sequence)showError(error);}}
+function visible(node){
+  if(metric==='lines')return sourceFile(node)||node;
+  return counted()&&node.kind==='line'?node.parent:node;
+}
+async function navigate(node){node=visible(node);const request=++sequence;try{if(node.kind==='file')await loadFile(node);if(request!==sequence)return;current=node;$('search').value='';render();}catch(error){if(request===sequence)showError(error);}}
 function findFile(path){
   const pending=[root];while(pending.length){const node=pending.pop();if(node.kind==='file'&&node.path===path)return node;pending.push(...node.children);}
 }
@@ -139,7 +150,7 @@ async function initialSelection(request){
   const file=findFile(path);if(!file)throw Error('File is absent from this snapshot: '+path);
   if(!radar())await loadFile(file);if(request!==sequence)return;
   let selected=file;const sourceLine=parameters.get('line');
-  if(sourceLine!==null&&!radar()&&metric!=='lines'){
+  if(sourceLine!==null&&!radar()&&metric!=='lines'&&!counted()){
     const line=Number(sourceLine);
     if(!Number.isInteger(line)||line<1||line>file.source.split(/\r?\n/).length)throw Error('Source line is outside this file');
     const anchor=file.children.flatMap(d=>d.children).find(child=>child.line===line);
@@ -158,6 +169,11 @@ function renderDetail(){
   detail.append(element('p',file.captureMode==='compact'?'Compact source capture: nested source scopes and declaration ranges are retained.':`Internal operation threshold: ${file.thresholdMs ?? 1} ms. Source scopes are retained below this threshold.`));
   if(file.profilingOptions?.maxHeartbeats)detail.append(element('p',`Profiling heartbeat allowance: ${file.profilingOptions.maxHeartbeats.toLocaleString()}. The uninstrumented file passed with its native Lake settings; this extra allowance covers profiling overhead.`));
   if(file.profilingOptions?.['synthInstance.maxHeartbeats'])detail.append(element('p',`Typeclass search allowance during profiling: ${file.profilingOptions['synthInstance.maxHeartbeats'].toLocaleString()}.`));
+  if(file.heartbeats!==undefined){
+    const costs=[file.instructions!==undefined&&scaled(file.instructions,'instructions'),scaled(file.heartbeats/1000,'heartbeats')].filter(Boolean);
+    detail.append(element('p',costs.join(' · ')+' for this file, counted without tracing on one thread.'));
+    if(current.kind==='declaration'&&current.heartbeats!==undefined)detail.append(element('p',[current.instructions!==undefined&&scaled(current.instructions,'instructions'),scaled(current.heartbeats/1000,'heartbeats')].filter(Boolean).join(' · ')+' for '+current.name+'.'));
+  }
   if(current.inclusiveMs!==undefined)detail.append(element('p',`Original inclusive declaration timing: ${duration(current.inclusiveMs)}. Inclusive timings may overlap; bar widths use the allocation described above.`));
   if(current.attributionStatus==='no-separate-timing')detail.append(element('p','No elapsed time was attributed separately to this declaration. Its source range is available below.'));
   if(current.kind==='line')detail.append(element('p',`Line ${current.line}: ${duration(current.value)} attributed to events starting here. Multiline expressions are anchored at their first line.`));
@@ -202,12 +218,15 @@ async function refresh(){
       render();await initialSelection(request);return;
     }
     root=buildTree(overview);current=root;
+    // Recordings made before December 2026 have no counts.
+    for(const option of $('metric').options)if(['instructions','heartbeats'].includes(option.value))option.hidden=option.disabled=!root[option.value];
+    if(counted()&&!root[metric]){metric='sourceValue';$('metric').value=metric;}
     const s=overview.session,ok=s.files.filter(f=>f.status==='ok').length,bad=s.files.filter(f=>f.status==='error').length;
     $('progress').textContent=`${ok.toLocaleString()} / ${s.plannedFileCount.toLocaleString()} files captured · ${bad} failures · ${s.status} · updated ${new Date(s.completedAt).toLocaleString()}`;$('progress').className='';
     $('provenance').textContent=`${libraryName()} ${overview.commit} · lean-source-profiler ${overview.profilerCommit} · Lean ${s.leanVersions?.join(', ')} · Timings include profiler overhead. Isolated files reload imports; totals are not a parallel build duration.`;
     render();await initialSelection(request);
   }catch(error){if(request===sequence)showError(error);}
 }
-$('metric').onchange=()=>{metric=$('metric').value;if(current){if(metric==='lines')current=sourceFile(current)||current;render();}};$('search').oninput=renderList;$('refresh').onclick=refresh;
+$('metric').onchange=()=>{metric=$('metric').value;if(current){current=visible(current);render();}};$('search').oninput=renderList;$('refresh').onclick=refresh;
 new ResizeObserver(()=>{if(current)drawFlame();}).observe($('flame'));
 refresh();
