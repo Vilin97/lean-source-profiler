@@ -108,12 +108,16 @@ async function captureShard(repository, plans, output, index, signal) {
       await fs.rm(path.join(output, 'raw', entry.id.padStart(6, '0') + '.leanprofile.json'), { force: true });
       await fs.rm(work.file(entry), { force: true });
       await fs.rm(work.countFile(entry), { force: true });
-      if (++done % 100 === 0) console.log(`${pool.now()} captured ${done}/${entries.length}`);
+      if (++done % 50 === 0) console.log(`${pool.now()} captured ${done}/${entries.length}`);
     }
   }
   const failed = [], queue = [...entries];
   await Promise.all(Array.from({ length: jobs }, async () => {
-    for (let entry; (entry = queue.shift());) if (await attempt(entry)) failed.push(entry);
+    for (let entry; (entry = queue.shift());) {
+      if (await attempt(entry)) failed.push(entry);
+      // So many failures are the machine's fault or the profiler's: stop before they take hours.
+      if (failed.length > 2 * limits.maxFailedFiles) throw new Error(`${failed.length} files failed capture on this machine.`);
+    }
   }));
   // A file that needs most of the machine's memory gets it to itself.
   for (const entry of failed) {

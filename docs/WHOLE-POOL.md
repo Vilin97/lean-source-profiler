@@ -166,15 +166,17 @@ category paths, times, counts and truncation totals are exported. Sample
 proportions divide each phase's measured CPU. A phase with no samples retains
 its measured time. Each path keeps the first appearance of each category in
 caller order. Inlining, signal delivery across threads, missing symbols, stack
-truncation at 512 frames and profiling overhead limit attribution. Samples do
+truncation (at 2,048 frames on ARM and 512 elsewhere) and profiling overhead limit attribution. Samples do
 not measure invocation counts. Lake builds, startup, setup loading, JSON export
 and time waiting on IO are outside the CPU measurement.
 
 On Linux set `LEAN_POOL_PROFILE_WORK=1` before the first pass. Install a C
-compiler, GNU nm, libunwind.so.8 with development headers (libunwind-dev)
-and a Lean shared library with symbols. The collector walks the interrupted
-thread from the signal context with a local cursor. It avoids the per-thread
-fast backtrace cache, which could hang during a capture.
+compiler, GNU nm and a Lean shared library with symbols; on x86 also
+libunwind.so.8 with development headers (libunwind-dev). The collector walks the
+interrupted thread from the signal context. On ARM it follows frame pointers,
+because libunwind hung or crashed there in a signal handler. On x86 it uses a
+local libunwind cursor and avoids the per-thread fast backtrace cache, which
+could hang during a capture.
 `LEAN_POOL_PROFILE_JOBS` controls parallel captures per built project (1–4,
 default 1). The private failures.jsonl journal survives interruptions.
 Three consecutive build failures or a cluster of capture failures end the
