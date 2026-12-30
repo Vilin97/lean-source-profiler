@@ -72,6 +72,6 @@ test('only successful runs of the pool’s own main branch are considered', () =
   const runs = [run(1), run(2), run(3, { conclusion: 'failure' }), run(4, { event: 'pull_request' }), run(5, { head_repository: { full_name: 'x/lean-pool' } }), run(6, { head_branch: 'b' }), run(7, { head_repository: null })];
   const code = `import importlib.util,json,sys
 spec=importlib.util.spec_from_file_location('p',sys.argv[1]);p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
-print(p.newest(json.loads(sys.argv[2]))['id'], p.newest([]))`;
-  assert.equal(execFileSync('python3', ['-c', code, script, JSON.stringify(runs)], { encoding: 'utf8' }).trim(), '2 None');
+runs=json.loads(sys.argv[2]);print([r['id'] for r in p.candidates(runs)], [r['id'] for r in p.candidates(runs,1)], p.candidates(runs,2))`;
+  assert.equal(execFileSync('python3', ['-c', code, script, JSON.stringify(runs)], { encoding: 'utf8' }).trim(), '[2, 1] [2] []');
 });

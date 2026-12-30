@@ -40,22 +40,28 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def newest(runs):
-    """Choose the last successful run of main itself; a fork's branch can also be named main."""
+def candidates(runs, published=None):
+    """List main's successful runs that are newer than the published one, newest first.
+
+    A run of a fork's branch is left out: that branch can also be named main.
+    """
     runs = [run for run in runs if run["conclusion"] == "success" and run["head_branch"] == "main"
             and run["event"] in ("schedule", "workflow_dispatch")
-            and (run["head_repository"] or {}).get("full_name") == POOL]
-    return max(runs, key=lambda run: run["created_at"], default=None)
+            and (run["head_repository"] or {}).get("full_name") == POOL and run["id"] > (published or 0)]
+    return sorted(runs, key=lambda run: run["id"], reverse=True)
 
 
 def fetch(checkout, directory):
     """Download the newest export unless it is already published."""
-    run = newest(github(f"repos/{POOL}/actions/workflows/{WORKFLOW}/runs?branch=main&status=success&per_page=30")["workflow_runs"])
-    if run is None or read_json(checkout / "docs/pool/manifest.json").get("recordingRun") == run["id"]:
-        return None
-    artifacts = [item for item in github(f"repos/{POOL}/actions/runs/{run['id']}/artifacts?per_page=100&name={ARTIFACT}")["artifacts"]
-                 if not item["expired"]]
-    if not artifacts:
+    published = read_json(checkout / "docs/pool/manifest.json").get("recordingRun")
+    runs = github(f"repos/{POOL}/actions/workflows/{WORKFLOW}/runs?branch=main&status=success&per_page=30")["workflow_runs"]
+    # A run that found nothing new or recorded only some projects has no export.
+    for run in candidates(runs, published):
+        artifacts = [item for item in github(f"repos/{POOL}/actions/runs/{run['id']}/artifacts?per_page=100&name={ARTIFACT}")["artifacts"]
+                     if not item["expired"]]
+        if artifacts:
+            break
+    else:
         return None
     directory.mkdir(parents=True)
     archive = directory / "export.zip"
