@@ -69,12 +69,18 @@ function buildRadarTree(data){
   }
   return library;
 }
+// The recorded revision's own repository serves the sources.
+async function publicSource(path){
+  const response=await fetch(overview.sources+path.split('/').map(encodeURIComponent).join('/'));
+  if(!response.ok)throw Error('Could not load the source of '+path+' ('+response.status+')');
+  return response.text();
+}
 async function loadFile(file){
   if(file.loaded)return;
   let data=loaded.get(file.id);if(!data){data=await api('file?id='+encodeURIComponent(file.id));loaded.set(file.id,data);}
   if(data.path!==file.path)throw Error('The snapshot changed. Reload the snapshot to continue.');
-  file.source=data.source;
-  const lines=data.lineEncoding==='pairs-v1'?data.source.split(/\r?\n/):null;
+  file.source=data.source??await publicSource(file.path);
+  const lines=data.lineEncoding==='pairs-v1'?file.source.split(/\r?\n/):null;
   function anchor(entry){
     if(!lines)return {...entry,file};
     const [line,value]=entry;
@@ -164,7 +170,10 @@ function renderDetail(){
   const detail=$('detail'),file=sourceFile(current);detail.replaceChildren();
   if(radar()){renderRadarDetail(detail,file);return;}
   if(!file){if(metric==='lines')detail.append(element('h2','Source line counts'),element('p',`${current.lines.toLocaleString()} LOC in ${current.name}. Counts include blank lines and comments and sum every captured file in this selection.`));detail.append(element('h2','Recording coverage'),element('p',`${overview.session.files.filter(f=>f.status==='ok').length} successful files of ${overview.session.plannedFileCount}. Captured files retain their declarations, source-line timing anchors and original source headers. All inventory groups remain visible.`));
-    for(const f of overview.session.files.filter(f=>f.status==='error'))detail.append(element('p',f.path+': '+f.error,'error'));return;}
+    for(const f of overview.session.files.filter(f=>f.status==='error'))detail.append(element('p',f.path+': '+f.error,'error'));
+    const uncounted=Object.values(overview.files).filter(f=>f.uncounted);
+    if(uncounted.length)detail.append(element('p','Without instructions and heartbeats, because some proofs only compile with Lean’s parallel elaboration:'));
+    for(const f of uncounted)detail.append(element('p',f.path+': '+f.uncounted));return;}
   detail.append(element('h2',file.path),element('p',`${file.lines.toLocaleString()} LOC · ${duration(file.value)} frontend · ${duration(file.sourceValue)} source-attributed · ${duration(file.captureWallMs||0)} capture wall time`));
   detail.append(element('p',file.captureMode==='compact'?'Compact source capture: nested source scopes and declaration ranges are retained.':`Internal operation threshold: ${file.thresholdMs ?? 1} ms. Source scopes are retained below this threshold.`));
   if(file.profilingOptions?.maxHeartbeats)detail.append(element('p',`Profiling heartbeat allowance: ${file.profilingOptions.maxHeartbeats.toLocaleString()}. The uninstrumented file passed with its native Lake settings; this extra allowance covers profiling overhead.`));
@@ -174,6 +183,7 @@ function renderDetail(){
     detail.append(element('p',costs.join(' · ')+' for this file, counted without tracing on one thread.'));
     if(current.kind==='declaration'&&current.heartbeats!==undefined)detail.append(element('p',[current.instructions!==undefined&&scaled(current.instructions,'instructions'),scaled(current.heartbeats/1000,'heartbeats')].filter(Boolean).join(' · ')+' for '+current.name+'.'));
   }
+  if(file.uncounted)detail.append(element('p','No instructions or heartbeats: '+file.uncounted));
   if(current.inclusiveMs!==undefined)detail.append(element('p',`Original inclusive declaration timing: ${duration(current.inclusiveMs)}. Inclusive timings may overlap; bar widths use the allocation described above.`));
   if(current.attributionStatus==='no-separate-timing')detail.append(element('p','No elapsed time was attributed separately to this declaration. Its source range is available below.'));
   if(current.kind==='line')detail.append(element('p',`Line ${current.line}: ${duration(current.value)} attributed to events starting here. Multiline expressions are anchored at their first line.`));

@@ -49,7 +49,16 @@ def counted(counts):
                    counts["heartbeats"] * heartbeats / sampled, count)
 
 
-class WorkReport:
+MEASURES = ("cpu", "instructions", "heartbeats")
+
+
+def rounded(value):
+    """Five digits: more would double the download and show nowhere."""
+    value = float(f"{value:.5g}")
+    return int(value) if value.is_integer() else value
+
+
+class Measure:
     """Intern common paths once and load only one project's files on demand."""
 
     def __init__(self):
@@ -58,40 +67,62 @@ class WorkReport:
         self.totals = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
         self.truncated = defaultdict(int)
 
-    def add(self, project, source, work, elapsed):
-        rows = []
-        wall = 0
-        for kind, path, ms, count in assignments(work):
-            if not math.isfinite(ms) or ms < 0 or not re.fullmatch(
-                r"[A-Za-z][a-zA-Z0-9 ._]*(?:/[A-Za-z][a-zA-Z0-9 ._]*)*", path
-            ):
-                raise ValueError("Invalid work assignment")
-            if kind == "wall":
-                wall += ms
-            if not ms and not count:
-                continue
-            key = self.keys.setdefault((kind, path), len(self.keys))
-            rows.append([key, round(ms, 6), count])
+    def add(self, project, source, rows, truncated):
+        keyed = []
+        for path, amount, count in rows:
+            key = self.keys.setdefault(path, len(self.keys))
+            keyed.append([key, rounded(amount), count])
             total = self.totals[project][key]
-            total[0] += ms
+            total[0] += amount
             total[1] += count
-        if not math.isclose(elapsed, wall, abs_tol=0.002):
-            raise ValueError(f"Wall partitions do not cover {source}")
-        truncated = sum(row["truncated"] for row in work.get("cpu", []))
-        self.projects[project].append([source, rows, truncated])
+        self.projects[project].append([source, keyed, truncated])
         self.truncated[project] += truncated
 
-    def write(self, destination: Path, commit: str, completed: str):
-        root = destination / "data" / "work"
+    def write(self, root: Path, name: str, details: dict):
         root.mkdir(parents=True, exist_ok=True)
         projects = []
         for i, project in enumerate(sorted(self.projects)):
             files = sorted(self.projects[project])
-            write(root / f"{i}.json.gz", [commit, files])
-            totals = [[k, round(ms, 6), n] for k, (ms, n) in self.totals[project].items()]
+            write(root / f"{i}.json.gz", [details["commit"], files])
+            totals = [[key, rounded(amount), n] for key, (amount, n) in self.totals[project].items()]
             projects.append([project, totals, self.truncated[project], len(files)])
-        report = dict(commit=commit, completed=completed, keys=list(self.keys), projects=projects)
-        write(root / "index.json.gz", report)
+        keys = [[name, path] for path in self.keys]
+        write(root / "index.json.gz", {**details, "keys": keys, "projects": projects})
+
+
+class WorkReport:
+    """One report per measure, because the viewer shows one at a time."""
+
+    def __init__(self):
+        self.measures = {name: Measure() for name in MEASURES}
+
+    def add(self, project, source, work, elapsed):
+        rows = {name: [] for name in MEASURES}
+        wall = 0
+        for kind, path, amount, count in assignments(work):
+            if not math.isfinite(amount) or amount < 0 or not re.fullmatch(
+                r"[A-Za-z][a-zA-Z0-9 ._]*(?:/[A-Za-z][a-zA-Z0-9 ._]*)*", path
+            ):
+                raise ValueError("Invalid work assignment")
+            if kind == "wall":
+                wall += amount
+            elif amount or count:
+                rows[kind].append((path, amount, count))
+        if not math.isclose(elapsed, wall, abs_tol=0.002):
+            raise ValueError(f"Wall partitions do not cover {source}")
+        phases = {"cpu": work.get("cpu", [])}
+        for name, measure in self.measures.items():
+            recorded = phases.get(name, work.get("counts", {}).get("phases", []))
+            measure.add(project, source, rows[name], sum(row["truncated"] for row in recorded))
+
+    def write(self, destination: Path, commit: str, completed: str):
+        root = destination / "data" / "work"
+        recorded = {name: measure for name, measure in self.measures.items() if measure.keys}
+        details = {"commit": commit, "completed": completed}
+        for name, measure in recorded.items():
+            measure.write(root / name, name, details)
+        root.mkdir(parents=True, exist_ok=True)
+        write(root / "index.json.gz", {**details, "measures": list(recorded)})
 
 
 def write(path, data):

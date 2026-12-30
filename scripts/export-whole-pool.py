@@ -14,12 +14,16 @@ FILE_FIELDS = {
     "eventCount", "thresholdMs", "leanVersion", "profilingOptions", "exporter",
     "exporterDriverSha256",
     "captureMode", "sourceClock", "configurationMode", "moduleOptions",
-    "instructions", "heartbeats",
+    "instructions", "heartbeats", "uncounted",
 }
 # The only texts a file left out of the recording may carry: its diagnostics hold local paths.
 PUBLIC_ERRORS = {
     "Capture stopped at the time limit.", "Capture stopped at the memory limit.",
     "Capture failed.",
+}
+PUBLIC_UNCOUNTED = {
+    None, "Counting stopped at the time limit.", "Counting stopped at the memory limit.",
+    "Its single-threaded compilation failed.",
 }
 SESSION_FIELDS = {
     "schemaVersion", "kind", "startedAt", "completedAt", "status", "wallMs",
@@ -70,7 +74,7 @@ def compact_lines(declarations):
         declaration["children"] = anchors
 
 
-def export_file(base, destination, entry, expected_source, report=None):
+def export_file(base, destination, entry, expected_source, report=None, sources=None):
     source = read_json(base / "full" / "summaries" / f"{entry['id']}.json")
     assert source["path"] == entry["path"]
     source_hash = digest(source["source"].encode("utf-8"))
@@ -79,7 +83,8 @@ def export_file(base, destination, entry, expected_source, report=None):
         report.add(entry["path"].split("/")[1].removesuffix(".lean"), entry["path"],
                    source["work"], source["value"])
     published = {key: value for key, value in source.items() if key in FILE_FIELDS}
-    published["source"] = source["source"]
+    if sources is None:
+        published["source"] = source["source"]
     published["children"] = source_nodes(source["children"], entry["path"])
     if report is not None:
         compact_lines(published["children"])
@@ -91,7 +96,7 @@ def export_file(base, destination, entry, expected_source, report=None):
             "asset": asset, **metadata}
 
 
-def export_dataset(base, destination):
+def export_dataset(base, destination, sources=None):
     inventory = read_json(base / "inventory.json")
     overview = read_json(base / "full" / "overview.json")
     coverage = read_json(base / "final-coverage.json")
@@ -109,13 +114,14 @@ def export_dataset(base, destination):
     assert all(entry["error"] in PUBLIC_ERRORS for entry in failed)
     assert all(file["error"] in PUBLIC_ERRORS for file in coverage.get("failedFiles", []))
     assert set(overview["files"]) == {entry["path"] for entry in captured}
+    assert all(file.get("uncounted") in PUBLIC_UNCOUNTED for file in overview["files"].values())
     report = None
     if inventory.get("workMode"):
         from work_report import WorkReport
         report = WorkReport()
     manifests = []
     for entry in captured:
-        manifests.append(export_file(base, destination, entry, expected[entry["path"]], report))
+        manifests.append(export_file(base, destination, entry, expected[entry["path"]], report, sources))
         if len(manifests) % 500 == 0:
             print(json.dumps({"exported": len(manifests), "total": len(captured)}), flush=True)
     if report is not None:
@@ -126,7 +132,7 @@ def export_dataset(base, destination):
          **({"error": entry["error"]} if entry["status"] == "error" else {})}
         for entry in entries]
     line_counts = {file["path"]: file["lines"] for file in manifests}
-    public_overview = {**overview, "session": public_session,
+    public_overview = {**overview, "session": public_session, **({"sources": sources} if sources else {}),
                        "files": {path: {**{key: value for key, value in file.items()
                                           if key in FILE_FIELDS}, "lines": line_counts[path]}
                                  for path, file in overview["files"].items()}}
@@ -138,10 +144,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--sources", metavar="URL",
+                        help="where the recorded revision's sources are public; the export then leaves them out")
     arguments = parser.parse_args()
     base, destination = arguments.recording.resolve(), arguments.destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    inventory, session, coverage, files, overview = export_dataset(base, destination)
+    inventory, session, coverage, files, overview = export_dataset(base, destination, arguments.sources)
     manifest = {
         "schemaVersion": 1, "kind": "leanpool-public-source-profile",
         "builtAt": datetime.now(timezone.utc).isoformat(),
@@ -154,11 +162,11 @@ def main():
         "rawOperationTracesIncluded": False,
     }
     if inventory.get("workMode"):
-        manifest["includes"].extend(["work-wall", "work-cpu", "line-pairs-v1"])
+        manifest["includes"].extend(["work-cpu", "line-pairs-v1"])
         if inventory.get("countMode"):
             manifest["includes"].extend(["instructions", "heartbeats"])
         manifest["work"] = {}
-        for path in sorted((destination / "data/work").glob("*.json.gz")):
+        for path in sorted((destination / "data/work").rglob("*.json.gz")):
             content = path.read_bytes()
             manifest["work"][path.relative_to(destination).as_posix()] = {
                 "bytes": len(content), "sha256": digest(content)

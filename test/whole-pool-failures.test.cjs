@@ -63,7 +63,7 @@ test('a file that fails capture twice is left out and named, and the rest is pub
   const coverage = await readJson(path.join(pool.output, 'final-coverage.json'));
   assert.deepEqual([coverage.result, coverage.expected, coverage.successful, coverage.failed], ['PASS', 3, 2, 1]);
   assert.deepEqual(coverage.failedFiles, [left]);
-  assert.deepEqual(coverage.limits, { fileSeconds: 1800, fileMemoryBytes: 16 * 2 ** 30, maxFailedFiles: 10 });
+  assert.deepEqual(coverage.limits, { fileSeconds: 1800, fileMemoryBytes: 16 * 2 ** 30, maxFailedFiles: 10, maxUncountedFiles: 100 });
   const overview = await readJson(path.join(pool.output, 'full/overview.json'));
   assert.deepEqual(overview.session.files.map(file => file.status), ['ok', 'error', 'ok']);
   assert.deepEqual(Object.keys(overview.files), ['LeanPool/Example/Good.lean', 'LeanPool/Other.lean']);
@@ -114,9 +114,9 @@ test('a failed project build refuses publication whatever else happened', () => 
 test('the bounds have defaults, follow the environment and reject nonsense', t => {
   const names = ['LEAN_POOL_PROFILE_FILE_SECONDS', 'LEAN_POOL_PROFILE_FILE_MEMORY_GIB', 'LEAN_POOL_PROFILE_MAX_FAILED_FILES'];
   t.after(() => { for (const name of names) delete process.env[name]; });
-  assert.deepEqual(bounds(), { fileSeconds: 1800, fileMemoryBytes: 16 * 2 ** 30, maxFailedFiles: 10 });
+  assert.deepEqual(bounds(), { fileSeconds: 1800, fileMemoryBytes: 16 * 2 ** 30, maxFailedFiles: 10, maxUncountedFiles: 100 });
   Object.assign(process.env, { [names[0]]: '60', [names[1]]: '0.5', [names[2]]: '0' });
-  assert.deepEqual(bounds(), { fileSeconds: 60, fileMemoryBytes: 2 ** 29, maxFailedFiles: 0 });
+  assert.deepEqual(bounds(), { fileSeconds: 60, fileMemoryBytes: 2 ** 29, maxFailedFiles: 0, maxUncountedFiles: 100 });
   for (const [name, value] of [[names[0], '0'], [names[0], 'soon'], [names[1], '-1'], [names[2], '1.5'], [names[2], '-1']]) {
     const previous = process.env[name];
     process.env[name] = value;

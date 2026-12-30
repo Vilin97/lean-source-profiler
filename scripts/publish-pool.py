@@ -5,7 +5,7 @@ LeanPool/lean-pool records the pool in its "Source profile" workflow and keeps
 the export as an artifact. This repository's own workflow fetches it, so neither
 repository needs a credential for the other.
 
-A recording is about a gigabyte. It goes to a branch of its own, which each
+A recording is hundreds of megabytes. It goes to a branch of its own, which each
 publication replaces, so that this repository does not grow by every recording.
 The website holds the viewer and a short manifest that names the data's commit.
 """

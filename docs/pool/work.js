@@ -42,8 +42,8 @@ const about = {
 };
 const tactics = ['Tactic execution','Simplification','Grind'];
 const elaboration = ['Term elaboration','Command elaboration','Elaboration','Synthetic metavariables','Macro expansion'];
-let report, kinds, root, current, scope, coverage, sequence = 0;
-const shards = new Map();
+let recording, report, kinds, root, current, scope, coverage, sequence = 0;
+const loaded = new Map();
 
 // Each sample gets one type of work, so siblings add up to their parent.
 // The most specific cost wins: a check inside a tactic is kernel work, and
@@ -178,13 +178,17 @@ async function get(path) {
   return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
+// Each measure has its own files. A recording made before December 30, 2026 has one set.
+async function workFile(measure,name) {
+  const path = 'data/work/'+(recording.measures ? measure+'/' : '')+name+'.json.gz';
+  if (!loaded.has(path)) loaded.set(path,await get(path));
+  return loaded.get(path);
+}
+
 async function filesOf(shard) {
-  if (!shards.has(shard)) {
-    const [commit,files] = await get('data/work/'+shard+'.json.gz');
-    if (commit !== report.commit) throw Error('Snapshot changed. Please reload.');
-    shards.set(shard,files);
-  }
-  return shards.get(shard);
+  const [commit,files] = await workFile(measure,shard);
+  if (commit !== report.commit) throw Error('Snapshot changed. Please reload.');
+  return files;
 }
 
 async function expand(node) {
@@ -354,7 +358,9 @@ function failed(error) {
   $('progress').className = 'error';
 }
 
-function choose(name) {
+async function choose(name) {
+  // The page keeps showing the measure before until this one has arrived.
+  report = recording.measures ? await workFile(name,'index') : recording;
   measure = name;
   kinds = report.keys.map(([metric,path]) => metric === name ? classify(path.split('/')) : undefined);
   $('measure').value = name;
@@ -362,19 +368,21 @@ function choose(name) {
 }
 
 // Keep the place: the same types of work exist under every measure.
-function remeasure(name) {
+async function remeasure(name) {
   const steps = ancestry(current).slice(1).map(node => node.name);
-  choose(name);
+  await choose(name);
   return open({...scope,steps});
 }
 
 async function start() {
-  report = await get('data/work/index.json.gz');
-  const recorded = Object.keys(measures).filter(name => report.keys.some(([metric]) => metric === name));
+  recording = await get('data/work/index.json.gz');
+  const recorded = Object.keys(measures).filter(name => (recording.measures || ['cpu']).includes(name));
   if (!recorded.length) throw Error('This recording has no CPU samples.');
   $('measure').replaceChildren(...recorded.map(name => new Option(measures[name].label,name)));
   $('measure-label').hidden = recorded.length < 2;
-  $('measure').onchange = () => remeasure($('measure').value);
+  $('measure').onchange = () => remeasure($('measure').value).catch(failed);
+  const query = new URLSearchParams(location.search), asked = query.get('measure');
+  await choose(recorded.includes(asked) ? asked : recorded[0]);
   const files = report.projects.reduce((total,project) => total+project[3],0);
   const truncated = report.projects.reduce((total,project) => total+project[2],0);
   coverage = files.toLocaleString()+' files · recorded '+new Date(report.completed).toLocaleDateString();
@@ -383,8 +391,6 @@ async function start() {
   $('project').replaceChildren(new Option('All projects',''),...report.projects.map(([name]) => new Option(name,name)));
   $('project').onchange = () => open({project:$('project').value});
   $('search').oninput = renderList;
-  const query = new URLSearchParams(location.search), asked = query.get('measure');
-  choose(recorded.includes(asked) ? asked : recorded[0]);
   await open({project:query.get('project') || '',file:query.get('file') || '',steps:query.getAll('step')});
   new ResizeObserver(() => { if (current) drawFlame(); }).observe($('flame'));
 }

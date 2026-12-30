@@ -133,15 +133,16 @@ async function captureShard(repository, plans, output, index, signal) {
   if (path.resolve(repository) !== expected.repository) throw new Error('The plan was made for ' + expected.repository);
   const startedAt = pool.now(), limits = pool.bounds(), lake = process.env.LAKE || 'lake', modules = new Modules(repository);
   await fs.mkdir(output, { recursive: true });
-  const work = await sampler(repository, output, lake, signal), files = {}, seconds = {}, errors = [];
+  const work = await sampler(repository, output, lake, signal), files = {}, seconds = {}, uncounted = [], errors = [];
   const entries = shardFiles(expected, shard), jobs = Number(process.env.LEAN_POOL_PROFILE_JOBS || 2);
   let done = 0;
-  async function attempt(entry) {
+  async function attempt(entry, counting) {
     const began = performance.now();
     try {
       await prepareSetup(repository, modules, entry);
-      await pool.captureFile(repository, output, entry, lake, signal, { seconds: limits.fileSeconds, memoryBytes: limits.fileMemoryBytes },
-        undefined, work, Boolean(expected.countMode));
+      const missing = await pool.captureFile(repository, output, entry, lake, signal, { seconds: limits.fileSeconds, memoryBytes: limits.fileMemoryBytes },
+        undefined, work, expected.countMode ? counting : false);
+      if (missing) uncounted.push({ path: entry.path, error: missing });
       files[entry.id] = await fileDigest(pool.summaryPath(output, entry));
       seconds[entry.id] = Math.round(performance.now() - began) / 1000;
     } catch (error) {
@@ -163,22 +164,23 @@ async function captureShard(repository, plans, output, index, signal) {
       for (let entry; (entry = queue.shift());) {
         while (running && await freeMemory() < MEMORY_TO_START) await delay(500);
         running++;
-        const error = await attempt(entry).finally(() => { running--; });
+        const error = await attempt(entry, true).finally(() => { running--; });
         if (!error) continue;
         failed.push(entry);
         // So many failures are the machine's fault or the profiler's: stop before they take hours.
         if (error.reason !== 'memory' && ++broken > 2 * limits.maxFailedFiles) throw new Error(`${broken} files failed capture on this machine.`);
       }
     }));
-    // A file that needs most of the machine's memory gets it to itself.
+    // A file that needs most of the machine's memory gets it to itself. One that still
+    // cannot be counted keeps its times.
     for (const entry of failed) {
-      const error = await attempt(entry);
+      const error = await attempt(entry, 'optional');
       if (error) errors.push(error);
     }
   } finally { guard.end(); }
   await writeJson(path.join(output, 'shard.json'), { index, commit: expected.commit, profilerCommit: expected.profilerCommit, startedAt, completedAt: pool.now(),
-    machine: { cpu: processor(), arch: process.arch, jobs }, retried: failed.length, stoppedForMemory: guard.stopped(), files, seconds, errors });
-  return { captured: Object.keys(files).length, errors };
+    machine: { cpu: processor(), arch: process.arch, jobs }, retried: failed.length, stoppedForMemory: guard.stopped(), files, seconds, uncounted, errors });
+  return { captured: Object.keys(files).length, uncounted, errors };
 }
 
 /** Join shares. Every planned file must have exactly one untouched summary or a recorded failure. */
@@ -195,7 +197,7 @@ async function merge(plans, parts, output) {
       if (failures.has(entry.path)) { outcome.set(entry.path, { id: entry.id, path: entry.path, status: 'error', error: failures.get(entry.path) }); continue; }
       const from = pool.summaryPath(directory, entry), summary = await readJson(from);
       if (part.files[entry.id] !== await fileDigest(from) || summary.path !== entry.path) throw new Error(`Missing or changed summary: ${entry.path}`);
-      if (expected.countMode && summary.heartbeats === undefined) throw new Error(`Not counted: ${entry.path}`);
+      if (expected.countMode && summary.heartbeats === undefined && !summary.uncounted) throw new Error(`Not counted: ${entry.path}`);
       const { source, children, work, ...metadata } = summary;
       files[entry.path] = metadata; versions.add(summary.leanVersion);
       outcome.set(entry.path, { id: entry.id, path: entry.path, status: 'ok' });
@@ -206,9 +208,11 @@ async function merge(plans, parts, output) {
   if (entries.some(entry => !entry) || outcome.size !== expected.files) throw new Error('The shards do not cover the inventory.');
   const failed = entries.filter(entry => entry.status === 'error');
   if (failed.length > limits.maxFailedFiles) throw new Error(`${failed.length} files failed capture twice; a publication leaves out at most ${limits.maxFailedFiles}.`);
+  const uncounted = Object.values(files).filter(file => file.uncounted).length;
+  if (uncounted > limits.maxUncountedFiles) throw new Error(`${uncounted} files could not be counted; a publication may have ${limits.maxUncountedFiles}.`);
   for (const name of ['inventory.json', 'run.json']) await fs.copyFile(path.join(plans, name), path.join(output, name));
   await pool.conclude(output, expected, { files, entries, versions: [...versions] }, limits);
-  return { files: Object.keys(files).length, failed };
+  return { files: Object.keys(files).length, uncounted, failed };
 }
 
 async function main([command, ...args]) {

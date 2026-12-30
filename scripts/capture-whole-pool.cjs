@@ -20,6 +20,9 @@ const now = () => new Date().toISOString();
 // What the public recording says about a file that was left out. Fixed texts: the
 // diagnostics hold local paths and stay in the recording's errors.json.
 const REASONS = { time: 'Capture stopped at the time limit.', memory: 'Capture stopped at the memory limit.', error: 'Capture failed.' };
+// And about a file that has times but no counts. Some proofs only compile with Lean's
+// parallel elaboration, while costs can only be told apart on one thread.
+const UNCOUNTED = { time: 'Counting stopped at the time limit.', memory: 'Counting stopped at the memory limit.', error: 'Its single-threaded compilation failed.' };
 
 function setting(name, fallback, whole = false) {
   const text = process.env[name];
@@ -36,7 +39,8 @@ function setting(name, fallback, whole = false) {
 function bounds() {
   return { fileSeconds: setting('LEAN_POOL_PROFILE_FILE_SECONDS', 1800),
     fileMemoryBytes: Math.round(setting('LEAN_POOL_PROFILE_FILE_MEMORY_GIB', 16) * 2 ** 30),
-    maxFailedFiles: setting('LEAN_POOL_PROFILE_MAX_FAILED_FILES', 10, true) };
+    maxFailedFiles: setting('LEAN_POOL_PROFILE_MAX_FAILED_FILES', 10, true),
+    maxUncountedFiles: setting('LEAN_POOL_PROFILE_MAX_UNCOUNTED_FILES', 100, true) };
 }
 
 async function writeJson(file, value) {
@@ -156,6 +160,8 @@ async function workOf(profile, entry, work, counts) {
   return { wall:wall(profile), cpu:await work.read(entry), ...(counts && {counts:{phases:counts.phases, heartbeats:countTotals(counts).heartbeats}}) };
 }
 
+/** Record one file. With `counting` set to 'optional', a file that cannot be counted keeps
+ *  its times, and the reason is returned. */
 async function captureFile(repository, output, entry, lake, signal, limits, captureProfile = capture, work, counting = false) {
   if (await completed(repository, output, entry, work)) return;
   if (work) await fs.rm(work.file(entry), {force:true});
@@ -166,15 +172,24 @@ async function captureFile(repository, output, entry, lake, signal, limits, capt
     workSampler: work && {library:work.library, output:work.file(entry)} });
   if (profile.moduleSetup?.mode !== 'lake' || setupBefore !== await fileDigest(setup)) throw new Error('Capture did not retain its native module setup.');
   if (digest(profile.sourceText) !== entry.sha256) throw new Error('Captured source does not match the inventory.');
-  const counts = counting ? await countFile(source, entry, lake, signal, limits, work) : undefined;
+  let counts, uncounted;
+  if (counting) {
+    try { counts = await countFile(source, entry, lake, signal, limits, work); }
+    catch (error) {
+      if (counting !== 'optional' || signal.aborted) throw error;
+      uncounted = error;
+    }
+  }
   if (counts && (setupBefore !== await fileDigest(setup) || await fileDigest(source) !== entry.sha256)) throw new Error('Source or setup changed before its cost was counted.');
   const summary = summarize(profile, entry, counts);
+  if (uncounted) summary.uncounted = UNCOUNTED[uncounted instanceof ProcessLimitError ? uncounted.limit : 'error'];
   if (work) summary.work = await workOf(profile, entry, work, counts);
   await writeJson(summaryPath(output, entry), summary);
   await writeJson(receiptPath(output, entry), {
     ...(work && {workSha256:await fileDigest(work.file(entry))}),
     sourceSha256: entry.sha256, setupSha256: setupBefore,
     rawSha256: await fileDigest(rawPath(output, entry)), summarySha256: await fileDigest(summaryPath(output, entry)) });
+  return uncounted?.message;
 }
 
 async function audit(repository, output, expected, signal, failures = new Map(), work) {
@@ -211,6 +226,7 @@ async function finish(repository, output, expected, signal, errors = [], limits 
 async function conclude(output, expected, checked, limits) {
   const completedAt = now();
   const failed = checked.entries.filter(entry => entry.status === 'error').map(({ path, error }) => ({ path, error }));
+  const uncounted = Object.values(checked.files).filter(file => file.uncounted).map(file => ({ path: file.path, reason: file.uncounted }));
   const { startedAt } = await readJson(path.join(output, 'run.json'));
   const session = { schemaVersion: 2, kind: 'lean-source-profile-session', startedAt, completedAt, status: 'complete',
     wallMs: Date.parse(completedAt) - Date.parse(startedAt), plannedFileCount: expected.files, files: checked.entries,
@@ -218,7 +234,7 @@ async function conclude(output, expected, checked, limits) {
   await writeJson(path.join(output, 'full/overview.json'), { name: 'LeanPool', commit: expected.commit, profilerCommit: expected.profilerCommit,
     inventory: expected.projects.map(project => ({ name: project.name, files: project.files.length, lines: project.lines })), session, files: checked.files });
   await writeJson(path.join(output, 'final-coverage.json'), { checkedAt: completedAt, result: 'PASS', expected: expected.files,
-    filesystemFiles: expected.files, successful: checked.entries.length - failed.length, failed: failed.length, failedFiles: failed, limits,
+    filesystemFiles: expected.files, successful: checked.entries.length - failed.length, failed: failed.length, failedFiles: failed, uncountedFiles: uncounted, limits,
     missing: [], unexpected: [],
     allSourcesUnchanged: true, allSummariesMatchRecordings: true, allProjectBuildsPassed: true, projectGroups: expected.projects.length,
     sessionCompletedAt: completedAt, commit: expected.commit });

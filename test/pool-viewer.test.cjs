@@ -94,6 +94,19 @@ test('public pool export derives physical LOC from audited source, preserving as
     assert.equal(hash(asset), entry.sha256);
     assert.equal(JSON.parse(gunzipSync(asset)).source, sources[Number(entry.id)]);
   }
+  execFileSync('python3', ['scripts/export-whole-pool.py', recording, destination, '--sources', 'https://example.com/c/'], { cwd: path.join(__dirname, '..') });
+  assert.equal(JSON.parse(gunzipSync(await fsp.readFile(path.join(destination, 'data/overview.json.gz')))).sources, 'https://example.com/c/');
+  assert.equal('source' in JSON.parse(gunzipSync(await fsp.readFile(path.join(destination, 'data/files/1.json.gz')))), false);
+});
+
+test('a file whose source is public elsewhere is shown with the source of the recorded revision', async () => {
+  const context = viewer(data), asked = [];
+  context.fetch = async url => { asked.push(url); return { ok: true, text: async () => 'one\n  two\n' }; };
+  context.asset = {path:'LeanPool/Example/Sub/A.lean',lineEncoding:'pairs-v1',children:[{name:'a',kind:'declaration',children:[[2,3]]}]};
+  await vm.runInContext('overview.sources="https://example.com/c/";api=async()=>asset;file=findFile(asset.path);loadFile(file)', context);
+  assert.deepEqual(asked, ['https://example.com/c/LeanPool/Example/Sub/A.lean']);
+  assert.equal(vm.runInContext('file.source', context), 'one\n  two\n');
+  assert.equal(vm.runInContext('file.children[0].children[0].name', context), 'L2  two');
 });
 
 test('switching a declaration to LOC and reloading a line link selects its file', async () => {
@@ -243,14 +256,25 @@ test('counted costs sum through folders and stop at declarations', () => {
   assert.equal(vm.runInContext('visible({kind:"line",parent:file.children[0],file})===file.children[0]', context), true);
 });
 
-test('work view measures only what the recording has', () => {
+test('work view reads each measure from its own files', async () => {
+  const context = workViewer(), asked = [];
+  context.document = { getElementById: () => ({}) };
+  const files = { 'data/work/cpu/index.json.gz': { keys: [['cpu', 'Imports/A']] }, 'data/work/heartbeats/index.json.gz': { keys: [['heartbeats', 'Frontend/Tactic execution']] } };
+  context.files = path => { asked.push(path); return files[path]; };
+  vm.runInContext('get=async path=>files(path);recording={measures:["cpu","heartbeats"]}', context);
+  await context.choose('heartbeats');
+  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), ['Elaboration/Other tactic work']);
+  assert.equal(vm.runInContext('format(2500000)', context), '2.50 K heartbeats');
+  await context.choose('cpu');
+  await context.choose('heartbeats');
+  assert.deepEqual(asked, ['data/work/heartbeats/index.json.gz', 'data/work/cpu/index.json.gz'], 'read once');
+});
+
+test('work view still shows a recording with one set of files', async () => {
   const context = workViewer();
   context.document = { getElementById: () => ({}) };
-  vm.runInContext('report={keys:[["cpu","Imports/A"],["heartbeats","Frontend/Tactic execution"],["wall","Imports"]]}', context);
-  context.choose('heartbeats');
-  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), [undefined, 'Elaboration/Other tactic work', undefined]);
-  assert.equal(vm.runInContext('format(2500000)', context), '2.50 K heartbeats');
-  context.choose('cpu');
-  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), ['Imports', undefined, undefined]);
+  vm.runInContext('recording={keys:[["wall","Imports"],["cpu","Imports/A"]]}', context);
+  await context.choose('cpu');
+  assert.deepEqual(Array.from(vm.runInContext('kinds', context)), [undefined, 'Imports']);
   assert.equal(vm.runInContext('format(1500)', context), '1.50 s');
 });

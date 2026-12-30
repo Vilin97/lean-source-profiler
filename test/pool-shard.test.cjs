@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { divide, guardMemory, merge } = require('../scripts/pool-shard.cjs');
@@ -121,11 +122,11 @@ async function shares(t) {
   await write(path.join(plans, 'inventory.json'), { commit: 'c', profilerCommit: 'p', files: 3, countMode: 'x', configurationMode: 'native-lake', excluded: [], projects: [{ name: 'P', lines: 3, files: names }] });
   await write(path.join(plans, 'shards.json'), [{ ids: ['0', '2'] }, { ids: ['1'] }]);
   await write(path.join(plans, 'run.json'), { startedAt: '2026-12-30T00:00:00Z' });
-  async function share(index, ids, errors = [], changes = {}) {
+  async function share(index, ids, errors = [], changes = {}, summaries = {}) {
     const files = {};
     for (const id of ids) {
       const target = path.join(parts, String(index), 'full/summaries', id + '.json');
-      await write(target, { id, path: names[id].path, heartbeats: 1, leanVersion: '4.36.0', source: '', children: [], work: {} });
+      await write(target, { id, path: names[id].path, heartbeats: 1, leanVersion: '4.36.0', source: '', children: [], work: {}, ...summaries[id] });
       files[id] = createHash('sha256').update(await fs.readFile(target)).digest('hex');
     }
     await write(path.join(parts, String(index), 'shard.json'), { index, commit: 'c', profilerCommit: 'p', files, errors, ...changes });
@@ -140,6 +141,24 @@ test('merging accepts complete shares and names the files that failed', async t 
   assert.equal((await pool.join()).files, 2);
   const coverage = JSON.parse(await fs.readFile(path.join(pool.output, 'final-coverage.json')));
   assert.deepEqual([coverage.expected, coverage.successful, coverage.failedFiles], [3, 2, [{ path: 'LeanPool/P/B.lean', error: 'Capture stopped at the memory limit.' }]]);
+});
+
+test('a file that cannot be counted keeps its times, but not many may lack counts', async t => {
+  const pool = await shares(t);
+  t.after(() => { delete process.env.LEAN_POOL_PROFILE_MAX_UNCOUNTED_FILES; });
+  const reason = 'Its single-threaded compilation failed.';
+  await pool.share(0, ['0', '2'], [], {}, { 2: { heartbeats: undefined, uncounted: reason } });
+  await pool.share(1, ['1']);
+  process.env.LEAN_POOL_PROFILE_MAX_UNCOUNTED_FILES = '0';
+  await assert.rejects(pool.join(), /1 files could not be counted/);
+  delete process.env.LEAN_POOL_PROFILE_MAX_UNCOUNTED_FILES;
+  await pool.share(0, ['0', '2'], [], {}, { 2: { heartbeats: undefined, uncounted: reason } });
+  await pool.share(1, ['1']);
+  assert.deepEqual([(await pool.join()).uncounted], [1]);
+  const coverage = JSON.parse(await fs.readFile(path.join(pool.output, 'final-coverage.json')));
+  assert.deepEqual([coverage.successful, coverage.uncountedFiles], [3, [{ path: 'LeanPool/P/C.lean', reason }]]);
+  await pool.share(0, ['0', '2'], [], {}, { 2: { heartbeats: undefined } });
+  await assert.rejects(pool.join(), /Not counted: LeanPool\/P\/C.lean/);
 });
 
 test('merging refuses missing, changed and foreign shares', async t => {
@@ -168,4 +187,23 @@ print(json.dumps([row for row in assignments(work) if row[0] != 'wall']))`;
   assert.deepEqual(rows, [['instructions', 'Header and plugins/No samples', 5, 0], ['instructions', 'Imports/Load dependencies', 60, 2],
     ['instructions', 'Frontend/Tactic execution', 600, 2], ['instructions', 'Frontend/Unclassified', 300, 1],
     ['heartbeats', 'Frontend/Tactic execution', 75, 2], ['heartbeats', 'Frontend/Unclassified', 25, 1]]);
+});
+
+test('each measure has its own index and project files', async t => {
+  const root = await sources(t, {});
+  const code = `
+import json, sys, pathlib
+sys.path.insert(0, 'scripts')
+from work_report import WorkReport
+report = WorkReport()
+cpu = [{"name": "Frontend", "cpuMs": 12.3456789, "samples": 1, "truncated": 1, "stacks": [["Parsing", 1]]}]
+counts = {"heartbeats": 1234567, "phases": [{"name": "Frontend", "instructions": 0, "samples": 1, "truncated": 0, "stacks": [["Tactic execution", 1, 5]]}]}
+report.add("P", "LeanPool/P/A.lean", {"wall": [["Frontend", 7]], "cpu": cpu, "counts": counts}, 7)
+report.add("P", "LeanPool/P/B.lean", {"wall": [["Frontend", 7]], "cpu": cpu}, 7)
+report.write(pathlib.Path(sys.argv[1]), "c", "now")`;
+  execFileSync('python3', ['-c', code, root], { cwd: path.join(__dirname, '..') });
+  const read = async name => JSON.parse(zlib.gunzipSync(await fs.readFile(path.join(root, 'data/work', name + '.json.gz'))));
+  assert.deepEqual(await read('index'), { commit: 'c', completed: 'now', measures: ['cpu', 'heartbeats'] });
+  assert.deepEqual(await read('cpu/index'), { commit: 'c', completed: 'now', keys: [['cpu', 'Frontend/Parsing']], projects: [['P', [[0, 24.691, 2]], 2, 2]] });
+  assert.deepEqual(await read('heartbeats/0'), ['c', [['LeanPool/P/A.lean', [[0, 1234600, 1]], 0], ['LeanPool/P/B.lean', [], 0]]]);
 });

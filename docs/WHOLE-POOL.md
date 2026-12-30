@@ -52,6 +52,11 @@ is shown without it. A recording leaves out at most ten files
 (`LEAN_POOL_PROFILE_MAX_FAILED_FILES`); with more, nothing is published and the
 previous snapshot stays.
 
+A few proofs only compile with Lean's parallel elaboration, so their file fails in
+the second, single-threaded run. Such a file keeps its times and has no
+instructions or heartbeats. The coverage panel and the coverage audit name it, and
+a recording may have at most 100 (`LEAN_POOL_PROFILE_MAX_UNCOUNTED_FILES`).
+
 The first public recording, from September 2026, used detailed tracing: 7,060
 files in 214 groups took 55 hours 34 minutes including builds, retries and
 recovery. Until December 2026 an Azure VM made the recordings, without counts.
@@ -136,7 +141,11 @@ inventory, project configuration and profiler commit are unchanged. The export
 requires an audited recording that accounts for every inventoried file,
 verifies source hashes and writes deterministic gzip assets. Its manifest records each public asset's size and SHA256.
 
-The public snapshot preserves source text, declarations, ranges and timing
+With `--sources URL` the export leaves the source text out, and the viewer reads
+it from that address, which must serve the recorded revision. The published
+recording does so, because source text was more than half of its size.
+
+The public snapshot preserves source text or its address, declarations, ranges and timing
 anchors, with repository-relative paths. Raw captures are deleted on the runner
 once summarized. Original source headers, LeanPool's license, notices and project
 registry are retained; the profiler's MIT license does not replace their
@@ -156,7 +165,7 @@ The first match in this order wins: imports, kernel checking, typeclass
 inference, unification, simp, other tactics, compilation, parsing, other
 elaboration. Kernel checks are divided by whether a tactic is on the recorded
 stack. The grouping happens in the viewer. The dataset keeps the full category
-paths and the elapsed-time partition, which the viewer does not show.
+paths.
 
 The recorder measures process CPU across threads at the header, import and
 frontend boundaries. SIGPROF samples native stacks at a nominal 100 Hz of
@@ -187,12 +196,13 @@ A declaration's line children are pairs of one-based line number and original
 attributed milliseconds. Both line weights equal that value. The viewer
 reconstructs the label from the stored source. Existing object-based
 recordings remain readable. The export's manifest also lists sizes and SHA256 hashes
-for the work index and project shards.
+for the work files. Each measure has its own index and project files under
+`data/work`, with amounts rounded to five digits.
 
 The work viewer stores the project, file and expanded path in the URL. Copy it
 to share a breakdown. Links follow the latest published snapshot.
 
-A recording is about a gigabyte, so it is not kept in this repository's main
+A recording is hundreds of megabytes, so it is not kept in this repository's main
 branch. Each publication replaces the branch `pool-data`, which holds the whole
 export and only the newest one. The website's `manifest.json` names that
 branch's commit as `dataCommit`, and the viewer reads
