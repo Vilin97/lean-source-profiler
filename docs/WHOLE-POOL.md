@@ -37,9 +37,8 @@ heartbeats](#instructions-and-heartbeats).
 A last job joins the shares. It requires exactly one summary for every
 inventoried file, with the hash its runner recorded, or a named failure. This
 repository's [publishing workflow](../.github/workflows/publish-pool.yml) looks
-every hour for a finished recording, checks the hash of every asset and pushes
-the dataset to GitHub Pages while preserving the viewer's current HTML,
-JavaScript and CSS.
+every hour for a finished recording, checks the hash of every asset, puts the
+data on the branch `pool-data` and points the website at it.
 
 One file cannot hold the machine or the publication. The capture of a file is
 stopped after 30 minutes or at 12 GiB of memory
@@ -187,16 +186,16 @@ Work-enabled snapshots use `lineEncoding: "pairs-v1"` in each file asset.
 A declaration's line children are pairs of one-based line number and original
 attributed milliseconds. Both line weights equal that value. The viewer
 reconstructs the label from the stored source. Existing object-based
-recordings remain readable. The manifest also lists sizes and SHA256 hashes
+recordings remain readable. The export's manifest also lists sizes and SHA256 hashes
 for the work index and project shards.
 
 The work viewer stores the project, file and expanded path in the URL. Copy it
 to share a breakdown. Links follow the latest published snapshot.
 
-For larger recordings, the publisher keeps file assets in an immutable
-parent commit so the deployed site fits the
-[Pages size limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
-In that case the overview supplies `fileAssetCommit` and the manifest lists
-absolute asset URLs at that revision. Opening a file fetches its original
-gzip bytes from the profiler repository. Browsing project totals and the
-work profile requires only the Pages deployment.
+A recording is about a gigabyte, so it is not kept in this repository's main
+branch. Each publication replaces the branch `pool-data`, which holds the whole
+export and only the newest one. The website's `manifest.json` names that
+branch's commit as `dataCommit`, and the viewer reads
+`docs/pool/data/…` at that commit from `raw.githubusercontent.com`. The export's
+own manifest, with the size and hash of every asset, is there too. The
+recordings published before December 30, 2026 remain in the history of main.

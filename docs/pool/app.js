@@ -25,7 +25,7 @@ function snapshotUrl(asset,revision){
   // Only file details may move to an immutable recording commit.
   if(asset.startsWith('data/files/') && /^[a-f0-9]{40}$/.test(revision))
     return new URL('https://raw.githubusercontent.com/Vilin97/lean-source-profiler/'+revision+'/docs/pool/'+asset);
-  return new URL(asset,location.href);
+  return new URL(asset,globalThis.recording||location.href);
 }
 async function api(route){
   const request=new URL(route,'https://snapshot.invalid/');

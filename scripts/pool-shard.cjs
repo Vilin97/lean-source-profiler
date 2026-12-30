@@ -17,16 +17,27 @@ const { sampler } = require('./work-profile.cjs');
 const { Modules, completeSetup } = require('./module-setup.cjs');
 const { fileDigest, readJson, writeJson } = pool;
 
-const PUBLISHED = path.resolve(__dirname, '../docs/pool/data/overview.json.gz');
+const PUBLISHED = path.resolve(__dirname, '../docs/pool/manifest.json');
+const DATA = 'https://raw.githubusercontent.com/Vilin97/lean-source-profiler/';
 // Consecutive files of a project share most imports, so they stay together in
 // blocks. More blocks than machines keeps the shares even.
 const BLOCKS_PER_SHARD = 12;
 
+/** The files of the published recording, or none: without them the shares are only less even. */
+async function publishedFiles() {
+  try {
+    const { dataCommit } = await readJson(PUBLISHED);
+    const response = await fetch(`${DATA}${dataCommit}/docs/pool/data/overview.json.gz`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return JSON.parse(zlib.gunzipSync(Buffer.from(await response.arrayBuffer()))).files;
+  } catch (error) {
+    console.error(`Cannot read the published recording: ${error.message}`);
+    return {};
+  }
+}
+
 /** Seconds each file took in the published recording; others are judged by their length. */
-async function estimates(files, published = PUBLISHED) {
-  let known = {};
-  try { known = JSON.parse(zlib.gunzipSync(await fs.readFile(published))).files; }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
+function estimates(files, known) {
   let seconds = 0, lines = 0;
   for (const file of files) if (known[file.path]) { seconds += known[file.path].value / 1000; lines += file.lines; }
   const perLine = lines ? seconds / lines : 0.01;
@@ -64,7 +75,7 @@ async function plan(repository, output, count, only = []) {
     if (expected.projects.length !== only.length) throw new Error('Unknown project in ' + only.join(', '));
     expected.files = expected.projects.reduce((sum, project) => sum + project.files.length, 0);
   }
-  const seconds = await estimates(expected.projects.flatMap(project => project.files));
+  const seconds = estimates(expected.projects.flatMap(project => project.files), await publishedFiles());
   const shards = divide(expected.projects, seconds, count);
   await writeJson(path.join(output, 'inventory.json'), expected);
   await writeJson(path.join(output, 'shards.json'), shards);

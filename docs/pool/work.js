@@ -173,7 +173,7 @@ function element(tag,text,className) {
 }
 
 async function get(path) {
-  const response = await fetch(path,{cache:'no-store'});
+  const response = await fetch(new URL(path,globalThis.recording || location.href),{cache:'no-store'});
   if (!response.ok) throw Error('Cannot read the work recording. Reload after the publication finishes.');
   return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }

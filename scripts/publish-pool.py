@@ -4,10 +4,13 @@
 LeanPool/lean-pool records the pool in its "Source profile" workflow and keeps
 the export as an artifact. This repository's own workflow fetches it, so neither
 repository needs a credential for the other.
+
+A recording is about a gigabyte. It goes to a branch of its own, which each
+publication replaces, so that this repository does not grow by every recording.
+The website holds the viewer and a short manifest that names the data's commit.
 """
 
 import argparse
-import gzip
 import hashlib
 import json
 import os
@@ -20,15 +23,15 @@ from pathlib import Path
 POOL = "LeanPool/lean-pool"
 WORKFLOW = "source-profile.yml"
 ARTIFACT = "source-profile-export"
-# GitHub Pages accepts a site of up to 1 GB.
-PAGES_BUDGET = 950_000_000
-# Everything the export replaces. The rest of docs/pool is the viewer.
-GENERATED = ("data", "manifest.json", "coverage.json", "badge.json", "LEANPOOL-LICENSE",
-             "LEANPOOL-NOTICE", "projects", "projects.yml")
+DATA_BRANCH = "pool-data"
+# GitHub refuses a push of more than 2 GB.
+PUSH_BYTES = 1_000_000_000
+# What the website shows of a recording without its data. The rest of docs/pool is the viewer.
+SHOWN = ("coverage.json", "badge.json", "LEANPOOL-LICENSE", "LEANPOOL-NOTICE", "projects", "projects.yml")
 
 
-def git(checkout, *arguments):
-    result = subprocess.run(["git", *arguments], cwd=checkout, check=True, text=True, stdout=subprocess.PIPE)
+def git(checkout, *arguments, **options):
+    result = subprocess.run(["git", *arguments], cwd=checkout, check=True, text=True, stdout=subprocess.PIPE, **options)
     return result.stdout.strip()
 
 
@@ -91,59 +94,72 @@ def verify(export):
     return manifest
 
 
-def replace_generated(export, destination):
-    for name in GENERATED:
+def batches(export, limit):
+    """Divide the export's files into groups of at most `limit` bytes, or one file."""
+    group, size = [], 0
+    for path in sorted(item for item in export.rglob("*") if item.is_file()):
+        if group and size + path.stat().st_size > limit:
+            yield group
+            group, size = [], 0
+        group.append(path.relative_to(export).as_posix())
+        size += path.stat().st_size
+    yield group
+
+
+def store(export, checkout, title, limit):
+    """Replace the data branch by this export and return its commit.
+
+    The branch shares no history with main or with the recording before.
+    """
+    export, directory = export.resolve(), checkout.resolve() / ".git"
+    index = directory / "pool-data-index"
+    index.unlink(missing_ok=True)
+    environment = {**os.environ, "GIT_DIR": str(directory), "GIT_WORK_TREE": str(export), "GIT_INDEX_FILE": str(index)}
+    commit = None
+    for group in batches(export, limit):
+        git(export, "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul", env=environment, input="\0".join(group))
+        tree = git(export, "write-tree", env=environment)
+        for name in ("pool", "docs"):
+            tree = git(checkout, "mktree", input=f"040000 tree {tree}\t{name}\n")
+        commit = git(checkout, "commit-tree", tree, "-m", title, *(["-p", commit] if commit else []))
+        # The files are compressed already, so looking for similar ones only takes time.
+        git(checkout, "-c", "pack.window=0", "push", "-q", "--force", "origin", f"{commit}:refs/heads/{DATA_BRANCH}")
+    index.unlink()
+    return commit
+
+
+def show(export, destination, details):
+    """Replace what the website says about the recording."""
+    for name in (*SHOWN, "data"):
         source, target = export / name, destination / name
         if target.is_dir():
             shutil.rmtree(target)
         elif target.exists():
             target.unlink()
+        if name == "data":
+            continue
         if source.is_dir():
             shutil.copytree(source, target)
         elif source.exists():
             shutil.copyfile(source, target)
+    manifest = {key: value for key, value in read_json(export / "manifest.json").items() if key not in ("files", "work")}
+    (destination / "manifest.json").write_text(json.dumps({**manifest, **details}, indent=2) + "\n")
 
 
-def site_size(checkout):
-    return sum(item.stat().st_size for item in (checkout / "docs").rglob("*") if item.is_file())
-
-
-def pin_files(checkout, repository, budget):
-    """Serve single files from the commit before, so that the site itself stays small."""
-    directory = checkout / "docs/pool"
-    commit = git(checkout, "rev-parse", "HEAD")
-    manifest = read_json(directory / "manifest.json")
-    for entry in manifest["files"]:
-        entry["asset"] = f"https://raw.githubusercontent.com/{repository}/{commit}/docs/pool/{entry['asset']}"
-    overview = json.loads(gzip.decompress((directory / "data/overview.json.gz").read_bytes()))
-    overview["fileAssetCommit"] = commit
-    content = gzip.compress(json.dumps(overview, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0)
-    (directory / "data/overview.json.gz").write_bytes(content)
-    manifest["overview"] = {"bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
-    (directory / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    shutil.rmtree(directory / "data/files")
-    if site_size(checkout) > budget:
-        raise RuntimeError("The recording exceeds the Pages limit even without its single files.")
-    git(checkout, "add", "-A", "--", "docs/pool")
-    git(checkout, "commit", "-q", "-m", "Serve single files from the commit before")
-
-
-def publish(export, checkout, repository, run=None, budget=PAGES_BUDGET):
-    """Commit and push the export to main. Returns the commit, or None if main has a newer one."""
+def publish(export, checkout, run=None, limit=PUSH_BYTES):
+    """Push the export's data, then main. Returns main's commit, or None if it has a newer recording."""
     recording = verify(export)
+    title = f"Update LeanPool source profile ({recording['commit'][:12]})"
+    data = None
     for attempt in range(3):
         git(checkout, "fetch", "-q", "--depth", "1", "origin", "main")
         git(checkout, "checkout", "-q", "-f", "-B", "main", "FETCH_HEAD")
         if read_json(checkout / "docs/pool/manifest.json")["completedAt"] >= recording["completedAt"]:
             return None
-        replace_generated(export, checkout / "docs/pool")
-        if run is not None:
-            path = checkout / "docs/pool/manifest.json"
-            path.write_text(json.dumps({**read_json(path), "recordingRun": run}, indent=2) + "\n")
+        data = data or store(export, checkout, title, limit)
+        show(export, checkout / "docs/pool", {"dataCommit": data, **({"recordingRun": run} if run is not None else {})})
         git(checkout, "add", "-A", "--", "docs/pool")
-        git(checkout, "commit", "-q", "-m", f"Update LeanPool source profile ({recording['commit'][:12]})")
-        if site_size(checkout) > budget:
-            pin_files(checkout, repository, budget)
+        git(checkout, "commit", "-q", "-m", title)
         try:
             git(checkout, "push", "-q", "origin", "main:main")
         except subprocess.CalledProcessError:
@@ -158,10 +174,10 @@ def main():
     parser.add_argument("checkout", type=Path)
     parser.add_argument("directory", type=Path, help="where to download; must not exist")
     parser.add_argument("--export", type=Path, help="publish this export instead of downloading one")
-    parser.add_argument("--budget", type=int, default=PAGES_BUDGET)
+    parser.add_argument("--push-bytes", type=int, default=PUSH_BYTES)
     arguments = parser.parse_args()
     found = (arguments.export, None) if arguments.export else fetch(arguments.checkout, arguments.directory)
-    commit = found and publish(found[0], arguments.checkout, os.environ["GITHUB_REPOSITORY"], found[1], arguments.budget)
+    commit = found and publish(found[0], arguments.checkout, found[1], arguments.push_bytes)
     print(f"Published {commit}" if commit else "The newest recording is already published.")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:

@@ -18,8 +18,11 @@ active.setAttribute('aria-current','page');
 document.title=active.textContent+' · LeanPool · Lean Source Profiler';
 document.getElementById(view+'-tools').hidden=false;
 try {
-  if (work) await import('./work.js?v=counts-1');
-  else await import('./app.js?v=counts-1');
+  // The recording is on a branch of its own; the manifest names its commit.
+  const {dataCommit}=await (await fetch('manifest.json',{cache:'no-store'})).json();
+  if (dataCommit) globalThis.recording='https://raw.githubusercontent.com/Vilin97/lean-source-profiler/'+dataCommit+'/docs/pool/';
+  if (work) await import('./work.js?v=counts-2');
+  else await import('./app.js?v=counts-2');
 } catch {
   document.getElementById('progress').textContent='Could not load the profiler. Please reload the page.';
 }

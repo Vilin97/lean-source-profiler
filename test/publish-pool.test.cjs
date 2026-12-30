@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { gzipSync, gunzipSync } = require('node:zlib');
+const { gzipSync } = require('node:zlib');
 const { execFileSync } = require('node:child_process');
 
 const script = path.join(__dirname, '../scripts/publish-pool.py');
@@ -34,28 +34,31 @@ async function site(t) {
   return { root, git, write, run, manifest, show: name => git('remote.git', 'show', 'main:docs/pool/' + name) };
 }
 
-test('publishing replaces the recording, keeps the viewer and happens once', async t => {
+test('publishing puts the data on its own branch, keeps the viewer and happens once', async t => {
   const s = await site(t);
   assert.match(s.run(), /^Published [0-9a-f]{40}/);
-  assert.deepEqual(s.git('remote.git', 'ls-tree', '-r', '--name-only', 'main').split('\n').sort(),
-    ['app.js', 'coverage.json', 'data/files/1.json.gz', 'data/overview.json.gz', 'manifest.json'].map(name => 'docs/pool/' + name));
+  const files = branch => s.git('remote.git', 'ls-tree', '-r', '--name-only', branch).split('\n').sort();
+  assert.deepEqual(files('main'), ['app.js', 'coverage.json', 'manifest.json'].map(name => 'docs/pool/' + name));
+  assert.deepEqual(files('pool-data'), ['coverage.json', 'data/files/1.json.gz', 'data/overview.json.gz', 'manifest.json'].map(name => 'docs/pool/' + name));
+  const shown = JSON.parse(s.show('manifest.json'));
+  assert.equal(shown.dataCommit, s.git('remote.git', 'rev-parse', 'pool-data'));
+  assert.deepEqual([shown.fileCount, shown.files], [1, undefined]);
   assert.match(s.run(), /already published/);
   assert.match(await fs.readFile(path.join(s.root, 'output'), 'utf8'), /^commit=[0-9a-f]{40}\ncommit=\n$/);
   assert.equal(s.git('remote.git', 'rev-list', '--count', 'main'), '2');
 });
 
-test('a recording over the budget serves its files from the commit before', async t => {
+test('a new recording replaces the one before, in pushes of limited size', async t => {
   const s = await site(t);
-  await s.write('export/data/files/1.json.gz', Buffer.alloc(5000, 7));
-  Object.assign(s.manifest.files[0], describe(Buffer.alloc(5000, 7)));
-  await s.write('export/manifest.json', JSON.stringify(s.manifest));
-  s.run('--budget', '4000');
-  const pinned = s.git('remote.git', 'rev-parse', 'main~1');
-  assert.equal(JSON.parse(s.show('manifest.json')).files[0].asset, `https://raw.githubusercontent.com/o/r/${pinned}/docs/pool/data/files/1.json.gz`);
-  const overview = execFileSync('git', ['show', 'main:docs/pool/data/overview.json.gz'], { cwd: path.join(s.root, 'remote.git') });
-  assert.equal(JSON.parse(gunzipSync(overview)).fileAssetCommit, pinned);
-  assert.doesNotMatch(s.git('remote.git', 'ls-tree', '-r', '--name-only', 'main'), /data\/files/);
-  assert.match(s.git('remote.git', 'ls-tree', '-r', '--name-only', pinned), /data\/files\/1/);
+  s.run();
+  const before = s.git('remote.git', 'rev-parse', 'pool-data');
+  await s.write('export/manifest.json', JSON.stringify({ ...s.manifest, completedAt: '2026-12-31T00:00:00Z' }));
+  s.run('--push-bytes', '1');
+  const history = s.git('remote.git', 'rev-list', 'pool-data').split('\n');
+  assert.equal(history.length, 4);
+  assert.ok(!history.includes(before));
+  assert.equal(JSON.parse(s.show('manifest.json')).dataCommit, history[0]);
+  assert.equal(s.git('remote.git', 'ls-tree', '-r', '--name-only', 'pool-data').split('\n').length, 4);
 });
 
 test('publishing refuses changed assets and failed audits', async t => {
