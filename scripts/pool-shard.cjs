@@ -8,7 +8,7 @@
 // CI made of the same sources, restored into .lake.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 const zlib = require('node:zlib');
 const { ProcessLimitError } = require('../out/capture.js');
 const pool = require('./capture-whole-pool.cjs');
@@ -82,6 +82,11 @@ async function prepareSetup(repository, modules, entry) {
   await writeJson(setup, completeSetup(modules, await readJson(setup)));
 }
 
+// Node knows no processor names on ARM.
+function processor() {
+  try { return /^Model name:\s*(.+)$/m.exec(execFileSync('lscpu', { encoding: 'utf8' }))?.[1]; } catch { return undefined; }
+}
+
 async function captureShard(repository, plans, output, index, signal) {
   const expected = await readJson(path.join(plans, 'inventory.json')), shard = (await readJson(path.join(plans, 'shards.json')))[index];
   if (!shard) throw new Error('No shard ' + index);
@@ -125,7 +130,7 @@ async function captureShard(repository, plans, output, index, signal) {
     if (error) errors.push(error);
   }
   await writeJson(path.join(output, 'shard.json'), { index, commit: expected.commit, profilerCommit: expected.profilerCommit, startedAt, completedAt: pool.now(),
-    machine: { cpu: os.cpus()[0]?.model, arch: process.arch, jobs }, retried: failed.length, files, seconds, errors });
+    machine: { cpu: processor(), arch: process.arch, jobs }, retried: failed.length, files, seconds, errors });
   return { captured: Object.keys(files).length, errors };
 }
 
