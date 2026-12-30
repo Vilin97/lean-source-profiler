@@ -2,8 +2,7 @@
 
 [Open the public explorer](https://vilin97.github.io/lean-source-profiler/pool/).
 
-LeanPool is recorded weekly on an Azure VM, starting Monday at 02:00 UTC. The
-explorer shows the most recent **complete, audited** recording. Its header
+LeanPool is recorded daily on GitHub's ARM runners. The explorer shows the most recent **complete, audited** recording. Its header
 reports the file count, completion date and failures, and its footer identifies
 the LeanPool commit, profiler commit and Lean version. The
 [dataset manifest](pool/manifest.json) and [coverage audit](pool/coverage.json)
@@ -23,35 +22,40 @@ list. Every original source line can be selected.
 
 ## Capture and recovery
 
-The [VM job](https://github.com/LeanPool/lean-pool/tree/main/scripts/weekly-profile)
-pins current LeanPool and profiler commits, downloads the pinned Mathlib cache,
-and natively builds every inventoried source module. The profiler's compact
-capture retains semantic declarations, source ranges, thread IDs and source
-scopes. It uses the module's native Lake setup and options without changing
-source files or repository settings.
+LeanPool's [Source profile workflow](https://github.com/LeanPool/lean-pool/blob/main/.github/workflows/source-profile.yml)
+picks the newest commit of `main` whose build its CI has saved, and divides the
+files among many runners by the time they took in the last recording. Each runner
+restores that build, so nothing in the pool is compiled except the small linter
+plugin. The profiler's compact capture retains semantic declarations, source
+ranges, thread IDs and source scopes. It uses the module's native Lake setup and
+options without changing source files or repository settings.
 
-A run may take more than two days and has no runtime timeout. Successful files
-are checkpointed with source, setup, recording and summary hashes. Failures
-retry on the same commits and reuse valid checkpoints; interrupted jobs resume
-after VM reboot. Before export, a fresh audit validates every recording and
-recomputes every summary. An ordinary Git push publishes the dataset to GitHub
-Pages while preserving the viewer's current HTML, JavaScript and CSS.
+Every file is compiled twice. The first run is traced and gives the times. The
+second has no tracing and one thread, and [counts instructions and
+heartbeats](#instructions-and-heartbeats).
+
+A last job joins the shares. It requires exactly one summary for every
+inventoried file, with the hash its runner recorded, or a named failure. This
+repository's [publishing workflow](../.github/workflows/publish-pool.yml) looks
+every hour for a finished recording, checks the hash of every asset and pushes
+the dataset to GitHub Pages while preserving the viewer's current HTML,
+JavaScript and CSS.
 
 One file cannot hold the machine or the publication. The capture of a file is
-stopped after 30 minutes or at 16 GiB of memory
+stopped after 30 minutes or at 12 GiB of memory
 (`LEAN_POOL_PROFILE_FILE_SECONDS`, `LEAN_POOL_PROFILE_FILE_MEMORY_GIB`); the
 slowest of the 47,897 captures published on 2026-12-01 took 70 seconds. A file
-whose capture fails is captured again in the next pass, after the VM job has
-rebuilt it and its imports. A file that fails in two passes is left out: the
+whose capture fails is captured once more at the end, alone on the runner. A
+file that fails twice is left out: the
 explorer's header counts it, the coverage panel and
 [coverage audit](pool/coverage.json) name it with the reason, and its project
 is shown without it. A recording leaves out at most ten files
-(`LEAN_POOL_PROFILE_MAX_FAILED_FILES`); with more, or with a project that does
-not build, nothing is published and the previous snapshot stays.
+(`LEAN_POOL_PROFILE_MAX_FAILED_FILES`); with more, nothing is published and the
+previous snapshot stays.
 
 The first public recording, from September 2026, used detailed tracing: 7,060
 files in 214 groups took 55 hours 34 minutes including builds, retries and
-recovery. These historical numbers do not describe subsequent weekly captures.
+recovery. Until December 2026 an Azure VM made the recordings, without counts.
 The current manifest records the latest recording's elapsed time and coverage.
 
 ## What the bars measure
@@ -62,6 +66,10 @@ active event on each thread selects the source start line. Each interval is
 counted once, so sibling widths add to their parent. A source anchor is assigned
 to the smallest semantic declaration containing its range; remaining source
 scopes have their own group. Shared declaration ranges have a single bar.
+
+**CPU instructions** and **heartbeats** measure the same work without a clock, so
+two recordings can be compared even when they ran on machines of different speed
+or load. They stop at declarations. [How they are counted](#instructions-and-heartbeats).
 
 **LOC** counts physical source lines, including blank lines and comments. A
 final newline does not add an extra line. Folder, project and pool widths sum
@@ -76,8 +84,38 @@ duration of a parallel pool build.
 Multiline expressions can have timing on their first line without a separate
 timing on later lines. Declaration inclusive timings are shown separately and
 can overlap; the bars use the partition above. Timings include instrumentation
-and VM scheduling overhead and are not independently sampled per-line CPU
-times or heartbeat counts. [Capture and clock definitions](LOW-OVERHEAD.md).
+and scheduling overhead and are not independently sampled per-line CPU times.
+Runners differ in speed, so compare files of two recordings by instructions or
+heartbeats rather than by time. [Capture and clock definitions](LOW-OVERHEAD.md).
+
+## Instructions and heartbeats
+
+The second compilation of a file has no tracing and elaborates on one thread
+(`Elab.async=false`), so background work cannot change the order of allocations.
+
+**CPU instructions** come from the processor's own counter, in user mode, over
+all threads of the process. The counter starts before the header and stops after
+the last command, so a file's total includes loading its imports. They need a
+processor and a kernel that allow it. GitHub's ARM runners do; most of its x86
+runners and Azure VMs do not, and recordings made there have no instructions.
+
+**Heartbeats** are Lean's own count of small allocations, in the unit of
+`maxHeartbeats` (1,000 allocations). They cover commands and linters. Parsing
+and loading imports are left out.
+
+Both are read around every top-level command and every linter. A command's cost
+goes to the first declaration it defines; commands that define none are in "Other
+source scopes". "Linters" is a separate group. For instructions, "Imports and
+unrecorded frontend" is the rest of the file's total.
+
+[Type of work](pool/?view=work) divides both by samples. Each thread records its
+stack after every 50 million instructions it executes, with the heartbeats since
+its last sample. The totals are exact counts. The division is an estimate, and it
+is rough for a single small file.
+
+To record counts yourself, set `LEAN_POOL_PROFILE_COUNTS=1` together with
+`LEAN_POOL_PROFILE_WORK=1`. Instructions also need
+`sysctl kernel.perf_event_paranoid=1` or lower.
 
 ## Reproduce a recording and export
 
@@ -92,22 +130,24 @@ node scripts/capture-whole-pool.cjs /path/to/lean-pool /data/whole-pool-recordin
 python3 scripts/export-whole-pool.py /data/whole-pool-recording /data/public-pool
 ```
 
-The capture command resumes an existing recording only if its pinned source
+To divide the work among machines that already have the pool's build in `.lake`,
+use `scripts/pool-shard.cjs plan`, `capture` and `merge` in place of the capture
+command. The capture command resumes an existing recording only if its pinned source
 inventory, project configuration and profiler commit are unchanged. The export
 requires an audited recording that accounts for every inventoried file,
 verifies source hashes and writes deterministic gzip assets. Its manifest records each public asset's size and SHA256.
 
 The public snapshot preserves source text, declarations, ranges and timing
-anchors, with repository-relative paths. Raw captures and build receipts stay
-on the VM. Original source headers, LeanPool's license, notices and project
+anchors, with repository-relative paths. Raw captures are deleted on the runner
+once summarized. Original source headers, LeanPool's license, notices and project
 registry are retained; the profiler's MIT license does not replace their
 licenses or attribution. The viewer fetches fresh snapshots and clears cached
 file summaries when reloading.
 
 ## Work inside Lean
 
-Select [Type of work](pool/?view=work) in the weekly explorer. It draws process
-CPU time as the same waterfall as the source view: type of work, then projects,
+Select [Type of work](pool/?view=work) in the explorer. It draws process
+CPU time, instructions or heartbeats as the same waterfall as the source view: type of work, then projects,
 folders and files. A line above the bars names the largest cost and the places
 that hold half of it. Choose a project, or switch from the source view with a
 project or file selected, to see only its work.

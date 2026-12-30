@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count the CPU instructions and heartbeats of every file, declaration, linter and type of work in a second, untraced compilation (`count` in `capture.ts`, `LEAN_POOL_PROFILE_COUNTS=1`), and offer them as widths in both views of the pool explorer.
+- Record the whole pool in shares on many machines (`scripts/pool-shard.cjs`) and publish the recording from LeanPool's workflow artifact.
 - Show the pool’s type of work as a CPU-time waterfall in which each sample has one type, and name the largest cost. The elapsed-time view and the focus menu are gone.
 - Keep the default typeclass heartbeat budget finite during capture (four times Lean's) instead of lifting it: a search that natively fails at the budget and is recovered from did not end, and one capture held 80 GB.
 - Stop a capture process at a time or memory limit (`limits` in `capture`, `runProcess`).
