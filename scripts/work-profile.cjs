@@ -83,6 +83,8 @@ async function symbolTable(library) {
   };
 }
 
+// The deepest stack that lean/Work.c records on any processor.
+const DEPTH = 2048;
 const phases = ['Header and plugins', 'Imports', 'Frontend'];
 // Repeated frames in a recursive call chain represent the same sample.
 // Keep the first occurrence of each operation, preserving the caller order.
@@ -102,7 +104,7 @@ function decode(buffer, lookup) {
   if (rows.some(r => r.cpuMs < 0)) throw new Error('Invalid CPU clock');
   for (let pos = 0; pos < end;) {
     const header = buffer.readUInt32LE(pos), count = header >>> 8, row = rows[header & 3];
-    if (!row || !count || count > 513 || pos + count * 4 > end) throw new Error('Invalid CPU sample');
+    if (!row || !count || count > DEPTH + 1 || pos + count * 4 > end) throw new Error('Invalid CPU sample');
     const stack = [];
     if (header & 4) row.truncated++;
     for (let i = 1; i < count; ++i) {
@@ -128,7 +130,7 @@ function decodeCounts(buffer, lookup) {
   if (rows.some(r => r.cpuMs < 0 || r.instructions < 0)) throw new Error('Invalid count clock');
   for (let pos = 0; pos < end;) {
     const header = buffer.readUInt32LE(pos), count = header >>> 8, row = rows[header & 3];
-    if (!row || count < 2 || count > 514 || pos + count * 4 > end) throw new Error('Invalid count sample');
+    if (!row || count < 2 || count > DEPTH + 2 || pos + count * 4 > end) throw new Error('Invalid count sample');
     const stack = [];
     if (header & 4) row.truncated++;
     for (let i = 1; i < count - 1; ++i) {
@@ -147,7 +149,7 @@ async function sampler(repository, output, lake, signal) {
   const root = path.resolve(__dirname, '..');
   const backend = await prepareBackend(repository, lake, root, signal);
   const library = path.join(output, 'sampler.so');
-  execFileSync('cc', ['-O2', '-shared', '-fPIC', path.join(root, 'lean/Work.c'), '-o', library, '-l:libunwind.so.8']);
+  execFileSync('cc', ['-O2', '-shared', '-fPIC', path.join(root, 'lean/Work.c'), '-o', library, ...(process.arch === 'arm64' ? [] : ['-l:libunwind.so.8'])]);
   const lookup = await symbolTable(path.join(backend.prefix, 'lib/lean/libleanshared.so'));
   const file = entry => path.join(output, 'work', entry.id + '.bin');
   await fs.mkdir(path.join(output,'work'), {recursive:true});

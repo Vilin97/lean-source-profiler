@@ -18,9 +18,16 @@
 #include <unistd.h>
 #include <stdatomic.h>
 
+#ifdef __aarch64__
+#include <pthread.h>
+#include <ucontext.h>
+enum { DEPTH = 2048 };
+#else
 #define UNW_LOCAL_ONLY
 #include <libunwind.h>
-enum { DEPTH = 512, PERIOD_US = 10000 };
+enum { DEPTH = 512 };
+#endif
+enum { PERIOD_US = 10000 };
 /* A counting run samples once per this many instructions, about 15 ms of work. */
 enum { PERIOD_INSTRUCTIONS = 50000000 };
 static int fd;
@@ -52,21 +59,61 @@ static int find_lean(struct dl_phdr_info *info, size_t size, void *data) {
     return 1;
 }
 
+static int add(uint32_t *record, int count, uintptr_t pc) {
+    if (base < pc && pc < end) record[count++] = (uint32_t)(pc - base);
+    return count;
+}
+
+#ifdef __aarch64__
+/* Lean is compiled with frame pointers on this processor, so the stack is a
+ * list: each frame starts with the address of its caller's frame and its return
+ * address. libunwind hung or crashed here when it was interrupted at a bad moment. */
+extern void *__libc_stack_end;
+static uintptr_t plain(uintptr_t address) {
+    /* Pointer authentication keeps a signature above the 48 address bits. */
+    return address & ((UINT64_C(1) << 48) - 1);
+}
+
+static int walk(void *context, uint32_t *record, int *frames) {
+    const mcontext_t *machine = &((const ucontext_t *)context)->uc_mcontext;
+    uintptr_t low = machine->sp, frame = machine->regs[29], self = (uintptr_t)pthread_self();
+    /* A thread's descriptor lies above its stack. The first thread's lies below. */
+    uintptr_t top = low < self ? self : (uintptr_t)__libc_stack_end;
+    int count = add(record, 1, machine->pc);
+    /* A function without a frame of its own has its caller only here. In others
+     * this is an address in the function itself, or its caller once more. */
+    uintptr_t link = plain(machine->regs[30]);
+    count = add(record, count, link - 1);
+    for (*frames = 2; *frames < DEPTH; ++*frames) {
+        if (frame < low || frame % 16 || frame + 16 > top) break;
+        const uintptr_t *entry = (const uintptr_t *)frame;
+        if (*frames > 2 || plain(entry[1]) != link) count = add(record, count, plain(entry[1]) - 1);
+        low = frame + 16;
+        frame = entry[0];
+    }
+    return count;
+}
+#else
 /* Start directly at the interrupted instruction. unw_backtrace's fast
  * path can allocate a per-thread trace cache on its first signal, even
  * when the thread was interrupted in the allocator itself. */
-static int collect(unw_context_t *context, uint32_t *record, unsigned stage) {
+static int walk(void *context, uint32_t *record, int *frames) {
     unw_cursor_t cursor;
-    int frames = 0, count = 1;
+    int count = 1;
     if (unw_init_local2(&cursor, context, UNW_INIT_SIGNAL_FRAME) >= 0) {
         do {
             unw_word_t pc;
             if (unw_get_reg(&cursor, UNW_REG_IP, &pc) < 0) break;
-            if (base < pc && pc < end)
-                record[count++] = (uint32_t)(pc - base - (frames != 0));
-            ++frames;
-        } while (frames < DEPTH && unw_step(&cursor) > 0);
+            count = add(record, count, pc - (*frames != 0));
+            ++*frames;
+        } while (*frames < DEPTH && unw_step(&cursor) > 0);
     }
+    return count;
+}
+#endif
+
+static int collect(void *context, uint32_t *record, unsigned stage) {
+    int frames = 0, count = walk(context, record, &frames);
     for (int lo = 1, hi = count - 1; lo < hi; ++lo, --hi) {
         uint32_t temp = record[lo];
         record[lo] = record[hi];
@@ -139,10 +186,12 @@ void work_phase(uint32_t next) {
         check(dl_iterate_phdr(find_lean, NULL) && end > base && end - base < UINT32_MAX);
         fd = open(getenv("LSP_WORK_OUTPUT"), O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600);
         check(fd >= 0);
+#ifndef __aarch64__
         unw_context_t context;
         unw_cursor_t cursor;
         check(unw_getcontext(&context) == 0 && unw_init_local(&cursor, &context) == 0);
         check(unw_step(&cursor) >= 0);
+#endif
         struct sigaction action = {.sa_sigaction = sample, .sa_flags = SA_RESTART | SA_SIGINFO};
         sigemptyset(&action.sa_mask);
         const char *count = getenv("LSP_WORK_COUNT");
