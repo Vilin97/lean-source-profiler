@@ -123,8 +123,10 @@ structure Cost where
   heartbeats : Nat
 
 /-- Records the cost of outermost actions only, so nested commands are counted once.
-Counting runs elaborate synchronously: one action runs at a time, on one thread. -/
-def withCost (costs : IO.Ref (Array Cost)) (inside : IO.Ref Bool) (linter : Option Name)
+Counting runs elaborate synchronously: one action runs at a time, on one thread.
+The costs are a list, newest first. Lean copies an array on every push when threads
+could share it, which took more instructions than elaborating a file of many theorems. -/
+def withCost (costs : IO.Ref (List Cost)) (inside : IO.Ref Bool) (linter : Option Name)
     (action : Command.CommandElab) : Command.CommandElab := fun stx => do
   if ← inside.get then return ← action stx
   inside.set true
@@ -136,12 +138,12 @@ def withCost (costs : IO.Ref (Array Cost)) (inside : IO.Ref Bool) (linter : Opti
       linter, range := stx.getRange?
       instructions := (← instructionsNow) - instructions
       heartbeats := (← IO.getNumHeartbeats) - heartbeats }
-    costs.modify (·.push cost)
+    costs.modify (cost :: ·)
     inside.set false
 
 /-- Wrap command elaborators and linters to count their work. Nothing inside a command
 changes, so its counts are those of the plain compiler. -/
-def instrumentCosts (env : Environment) (costs : IO.Ref (Array Cost)) : IO Environment := do
+def instrumentCosts (env : Environment) (costs : IO.Ref (List Cost)) : IO Environment := do
   let inside ← IO.mkRef false
   Command.lintersRef.modify (·.map fun linter =>
     { linter with run := withCost costs inside (some linter.name) linter.run })
@@ -470,10 +472,10 @@ one instance search that passes natively need more than the default and less tha
 def typeclassBudgetFactor : Nat := 4
 
 /-- Commands by source range, and linters by name. -/
-def costsJson (fileMap : FileMap) (costs : Array Cost) : Array Json × Array Json := Id.run do
+def costsJson (fileMap : FileMap) (costs : List Cost) : Array Json × Array Json := Id.run do
   let mut commands := #[]
   let mut linters : Std.HashMap Name (Nat × Nat) := {}
-  for cost in costs do
+  for cost in costs.reverse do
     if let some linter := cost.linter then
       let (instructions, heartbeats) := linters.getD linter (0, 0)
       linters := linters.insert linter
@@ -574,7 +576,7 @@ def run (inputFile outputFile : String) (threshold : Nat) (mode := "detailed") :
   for message in messages.toList do
     IO.eprintln (← message.toString)
   if messages.hasErrors then return 1
-  let costs ← IO.mkRef #[]
+  let costs ← IO.mkRef []
   let env ← if counting then instrumentCosts env costs
     else pure <| if mode == "baseline" then env else instrument env sourceOnly
   let state := Command.mkState env messages opts
