@@ -1,0 +1,1314 @@
+slug: stochastic-analysis-toolkit
+title: Discrete Malliavin–Stein calculus for independent random variables
+summary: Malliavin calculus for functionals of finitely many independent finite random variables
+  and its application to normal approximation by Stein's method, stated in Mathlib's language.
+  The headline bounds the dual 1-Wasserstein distance between the law of a centred
+  functional F and the standard Gaussian, in terms of the gradient D, the pseudo-inverse of the
+  number operator L and resampling differences, with an explicit constant; it rests on a proof
+  that the solution of the Gaussian Stein equation for a K-Lipschitz test function has derivative
+  bounded by (1 + √(2/π))K and 2K-Lipschitz derivative. The underlying calculus is developed in
+  full (gradient, divergence and number operator, integration by parts, the Hoeffding chaos
+  decomposition, the spectral decomposition of the number operator, the carré du champ and a
+  covariance representation), with the L² orthogonality and Parseval identity for centred
+  products of independent variables. Supporting files bound Kolmogorov distance to a law
+  of bounded density in terms of uniform control of 1-Lipschitz expectations. They also give
+  a signed Bochner-integral form of the scalar Poisson Mecke identity, Poisson changes of
+  intensity, KL invariance under measurable maps with an almost-sure measurable left inverse,
+  the Gibbs variational principle, and the relative entropy between two Poisson distributions.
+  Further files extend this beyond finite state spaces. For independent variables with
+  arbitrary measurable state spaces they give the Hoeffding decomposition of bounded
+  functionals, with the gradient and number operator acting diagonally on it and the covariance
+  formula. For Poisson random measures of finite intensity they give the Girsanov density
+  under a change of intensity, mutual absolute continuity, and the relative entropy
+  KL(π_{φΛ} ‖ π_Λ) = ∫ (φ log φ - φ + 1) dΛ. They prove Campbell's formula for σ-finite
+  intensities and compute the relative entropy of finite products of Poisson laws.
+  On the entropy side they also give Bennett's inequality for 1-Lipschitz
+  functionals of Poisson laws, of their finite products and of finitely many cell counts of a
+  Poisson random measure, and the dual transport inequality r klFun(1 + |∫ g dν - ∫ g dπ|
+  / r) ≤ KL(ν ‖ π); the transport inequality for sub-Gaussian test functions; and the equality
+  case of the data processing inequality, which holds exactly for sufficient maps. Finally they
+  give Hoeffding's variance formula for U-statistics of finitely many i.i.d. variables with
+  finite range, and the bound of the Kolmogorov distance to a law of bounded density by a power
+  1/(k + 1) of the smooth Wasserstein distance of order k. The toolkit proves the Hellinger
+  series form of Kakutani's dichotomy for countable products of equivalent probability
+  measures and applies it to products of Poisson laws. The Poisson random measure laws for
+  σ-finite intensities Λ and φΛ with measurable 0 < φ < ∞ are equivalent or mutually singular
+  according as ∫ (1 - √φ)² dΛ is finite or infinite. The equivalent case gives a Girsanov
+  identity under measurable deterministic transport taking φΛ to Λ. For infinitely many
+  independent variables the toolkit gives the unconditional Hoeffding expansion in L², the
+  gradient, number operator on its weighted square-summability domain, and Efron–Stein
+  inequality. For sequences it proves the Clark formula and the divergence of square-summable
+  adapted processes. It also computes Döbler and Peccati's combinatorial constant C_d for
+  d ≤ 10 and transfers the convex-set Kolmogorov bound to correlated Gaussian targets.
+  Limit-theorem files add Feller's converse to the Lindeberg theorem (the Lindeberg condition is
+  necessary for the central limit theorem of an infinitesimal triangular array, which with Tau
+  Ceti's sufficiency direction gives the Lindeberg–Feller characterisation), and a
+  fourth-moment bound of Döbler–Peccati type for functionals in a Hoeffding chaos of
+  independent variables with arbitrary laws, proved by Stein's method with resampling. They
+  also give the Gaussian Stein solution for the test functions 1_{(-∞, z]} with its bounds and
+  Taylor estimate, Gaussian convolution and deconvolution along sequences on varying
+  probability spaces with an L² Slutsky lemma and the subsequence principle, moment bounds for
+  polynomials in centred independent Bernoulli variables, and the Harris inequality for product
+  Bernoulli measures as a corollary of Mathlib's FKG inequality. The toolkit also proves Stein's
+  characterization of the standard Gaussian law by the operator f' - x f on bounded smooth tests.
+  Marked point process files use the Ionescu-Tulcea theorem to construct the law from an initial
+  law and Markov kernels for the next point. With a fixed mark for subsequent points at infinity,
+  the initial law and history-indexed hazards determine the process law, a form of Jacod's
+  uniqueness theorem. The files prove the predictable compensator identity, uniqueness among random
+  measures given by s-finite history kernels on the strata, the local martingale property of the
+  compensated counting process under nonexplosion, and the finite-time martingale property of
+  integrable predictable compensated integrals. The uniqueness and martingale theorems assume
+  T_n < T_{n+1} or T_{n+1} = ∞ for every outcome and index. An atomless time hazard L_G gives
+  survival G([t, ∞] × E) =
+  exp(-L_G([0, t) × E)). For atomless time hazards the files construct admissible Girsanov changes
+  and compute densities on finite histories. They prove the relative entropy formula for these
+  histories when the predictable density is bounded above and away from zero. For finite mark
+  intensity they give the pathwise Doléans-Dade identity for the marked Poisson likelihood product
+  on finite jump sequences. They also treat changes of marks, predictable integration against
+  Poisson random measures, and one direction of Campbell's finiteness criterion.
+  Further marked point process files prove the martingale representation theorem. Assume
+  T_n < T_{n+1} or T_{n+1} = ∞ for every outcome and index, conditional next-point laws without
+  atoms at finite times, and no explosion. Then for every square-integrable h there is a
+  predictable W with E[h | F_t] = E[h | Y_0] + ∫_{[0, t] × E} W d(ξ - ν) on {T_0 ≤ t} and
+  E[(∫_{[0, t] × E} W d(ξ - ν))²] = E ∫_{[0, t] × E} W² dν, and if moreover T_0 = 0 every
+  martingale of the natural filtration indexed by [0, ∞) is M_0 plus a compensated integral. On
+  the canonical space a non-explosive Girsanov transform P^y that shares the law of (T_0, Z_0)
+  with P is absolutely continuous with respect to P on F_∞ = ⨆_t F_t iff its density process is
+  uniformly integrable. When the reference kernels have atomless hazards and a fixed mark at
+  infinity, a law locally absolutely continuous on the histories is obtained by transforming
+  those kernels and using its own initial law. For a marked Poisson law and its Girsanov transform
+  with finite mark intensity, a common initial law of (T_0, Z_0), and a predictable factor bounded
+  above and away from zero, the files prove Girsanov's theorem at stopping times and Hellinger
+  criteria on F_∞. For a deterministic factor φ and a deterministic first time s₀, P^φ and P
+  are equivalent or mutually singular according as ∫_{(s₀, ∞] × E} (√φ - 1)² dt ν(dz) is finite
+  or infinite. For a random factor, the Kabanov–Liptser–Shiryaev criterion gives equivalence iff the
+  Hellinger integral over times strictly after T_0 is finite almost surely under both laws.
+  The files also treat changes of marks and their quasi-invariance, relative entropy of Girsanov
+  transforms on the full canonical path space, a variational formula of Donsker–Varadhan type
+  with random predictable factors, the Donsker–Varadhan formula for functions unbounded below,
+  and the convergence of relative entropies along increasing observations.
+  On the Poisson side there are also the Barbour–Eagleson bound (1 - e^{-r}) / r on the increments of
+  the Stein–Chen solution and the resulting Poisson approximation of sums of locally dependent
+  indicators. A finite-intensity extension of Wu's centered exponential bound applies on arbitrary
+  measurable spaces with a pointwise absolute add-one bound of one, and yields a single-observable
+  analogue of the transport inequality of Ma, Shen, Wang and Wu. A generalization of Pólya's theorem
+  to monotone functions along arbitrary filters gives uniform convergence of distribution functions
+  under weak convergence to a law without atoms.
+  Files on point processes with a stochastic intensity define the predictable intensity λ of a
+  marked point process for a filtration that may be larger than the natural one. For a nonempty
+  standard Borel mark space and an s-finite reference measure ν, a finite-horizon adapter specializes
+  the existing Jacod compensation identity when the compensator has density λ with respect to
+  dt ν(dz). The existence result constructs processes whose intensity depends on the whole past
+  through measurable factors bounded above and away from zero, for a finite measure ν on the marks.
+  For C¹ functions, the extension proves the change of variables formula along a Banach-space path
+  with integrable velocity and finitely many jumps. It also proves Dynkin's formula for predictable
+  jumps and drift in a separable Banach space when the finite event times are positive and strictly
+  increasing and there are almost surely finitely many events by the horizon. Rio's inequality
+  bounds the square of the L^p norm of a real martingale, p ≥ 2, by that of its initial value plus
+  p - 1 times the sum of the squares of the L^p norms of its increments.
+  Files on the general theory of processes follow Chapter I of Jacod's Calcul stochastique et
+  problèmes de martingales (1979). They define predictable times in Jacod's sense, accessible and
+  totally inaccessible times, the σ-algebra strictly before a random time, processes of finite and
+  integrable variation, Jacod's localisation and uniformly integrable martingales with càdlàg
+  paths. They prove the σ-algebra identity at an announced time, the predictability of the début
+  of a predictable set, stopping times that exhaust the jumps of an adapted càdlàg process, the
+  almost sure convergence of right-continuous supermartingales, optional sampling at unbounded
+  stopping times, the class (D) and stopping-time characterisations of uniformly integrable
+  martingales, the decomposition of a process of finite variation, the conditional expectation of
+  the jump at an announced time and the martingale criterion for a single jump. They also define
+  the Doléans measure of an increasing process and the optional and predictable projections of a
+  process, and prove that the Doléans measure charges no evanescent set and determines the
+  increasing process, that it sees a process only through its expectations at stopping times (at
+  predictable times when the increasing process is predictable), that it does not distinguish a
+  process from an optional projection, the identity E(M_T A_T) = E ∫_[0,T] M_s dA_s for a
+  nonnegative uniformly integrable martingale M, the predictability of the left limits of an
+  adapted càdlàg process, and that the left limits of a uniformly integrable càdlàg martingale are a
+  predictable projection of it. Under the usual conditions they prove that bounded measurable
+  processes have optional and predictable projections, and that two integrable increasing
+  processes whose Doléans measures agree on the optional σ-algebra are indistinguishable. Results
+  that need the predictable section theorem are not included.
+  Files on point processes with time-dependent random compensators define the compensator of an
+  increasing process in Jacod's dual form and prove its martingale characterisation (Theorem 1.38 of
+  Jacod 1979, without the section theorem), and connect it with random measures whose compensator
+  has a predictable, unbounded intensity ψ(t, ω, z) dt ν(dz). For σ-finite ν, the L¹ compensated
+  integral allows infinite activity. The L² construction and Itô isometry assume that almost
+  surely the sampled measure is s-finite and its restriction to the time slice of almost every
+  sampled point is the unit Dirac mass at that point. Watanabe's characterization applies to
+  almost surely integer-valued random measures with total mass at most one on every time slice.
+  The Girsanov formulas use an L¹ or Hellinger bound for a predictable factor. The whole-axis
+  result assumes a predictable reference density relative to the same time and mark measure,
+  equal to one through the horizon. The Hellinger density is the L¹ limit over boxes along an
+  increasing measurable exhaustion of the mark space by finite-measure sets. Other results give
+  independent and stationary increments of the Lévy–Itô jump part of a Poisson random measure and
+  construct self-exciting random measures, including linear Hawkes processes, by strong Poisson
+  thinning.
+  In finite activity, the initial law and the predictable intensity in the natural filtration
+  determine the law under a locally integrable history factor whose tilted hazard has infinite
+  mass whenever the reference hazard does, with a fixed mark at infinity. The files also prove a
+  non-explosion criterion. The Hellinger criterion for an unbounded history factor assumes local
+  integrability after every finite history and a common initial law, and integrates strictly
+  after the initial time. The files also give the relative entropy of a
+  Girsanov–Poisson law with an unbounded predictable factor equal to one after a fixed horizon.
+  A nontrivial subcritical linear Hawkes law is singular to the Poisson law on the half-line
+  although its density has mean one on each finite horizon. Excitation sums over positive event
+  indices, with time zero a non-exciting seed. The relative entropy tends to infinity, with
+  positive linear lower bounds when the mean baseline exceeds one on a positive-measure set of
+  marks or the subcritical upper-rate bound is below one.
+  The files also prove a nested-filtration entropy identity for two intensities of the same
+  process. Kabanov's Poisson channel formula gives a mutual-information interpretation in the
+  channel setting. The clock fixes the horizon. The clock and mark transport formulas use
+  supplied predictable pushforward densities. The toolkit identifies the natural filtration after one
+  adapted clock and inverts one clock and a change of marks path by path.
+  The Carlson–Beurling inequality ‖𝓕K‖₁² ≤ ‖K‖₂ ‖K'‖₂ is proved under Mathlib's Fourier
+  convention for differentiable functions K on the real line with K and K' in L¹ ∩ L². On a finite measure space
+  with partitions into cells of small mass, a bounded symmetric kernel is approximated in L¹ by
+  symmetric step kernels that vanish on the diagonal cells, have the same L² norm, and keep the
+  bounds for the supremum, for the influences ∫ f(x, y)² dy and for the operator norm up to a
+  factor as close to one as desired.
+  Independent marks add a factor to the reference measure. Keeping a point when its independent
+  uniform mark u satisfies u λ ≤ K gives a process of intensity min(λ, K). Both results allow
+  unbounded λ. Suppose two independent processes almost surely have finitely many points on the
+  horizon. Superposing the first with the second restricted to a measurable set D of times and
+  marks gives intensity λ + 1_D λ'. Bounded intensity and a finite reference measure give finite
+  count moments of every natural order under a finite outcome measure. With bounded predictable
+  jumps and drift on a probability space, Dynkin's formula holds for C¹ functions whose derivative
+  has polynomial growth.
+branch: probability theory
+entry_module: LeanPool.StochasticAnalysisToolkit
+authors:
+- Michel Hua
+- C. Vuong
+source:
+  doi: 10.1016/j.spa.2018.07.019
+  title: Malliavin and Dirichlet structures for independent random variables
+  authors:
+  - Laurent Decreusefond
+  - Hélène Halconruy
+  github_repo: mycaule/lean-pool
+  commit: 219e43ad2b98502f45a87ec78f1ca3f6f1aabb1f
+license: Apache-2.0
+status: verified
+provenance: AI
+main_declarations:
+- ProbabilityTheory.DiscreteMalliavin.wasserstein_gaussianReal_le
+- ProbabilityTheory.DiscreteMalliavin.abs_expect_deriv_sub_mul_le
+- ProbabilityTheory.lipschitzWith_deriv_steinSolution
+- ProbabilityTheory.abs_deriv_steinSolution_le
+- ProbabilityTheory.abs_deriv_steinSolution_le_sqrt_two_div_pi
+- MeasureTheory.abs_measureReal_Iio_sub_le_sqrt
+- ProbabilityTheory.DiscreteMalliavin.integration_by_parts
+- ProbabilityTheory.DiscreteMalliavin.sum_hoeffding
+- ProbabilityTheory.DiscreteMalliavin.numberOp_eq_iff_chaos
+- ProbabilityTheory.DiscreteMalliavin.covariance_eq
+- ProbabilityTheory.integral_sq_sum_coeff_prod_centered
+- ProbabilityTheory.integral_mul_poissonMeasure
+- ProbabilityTheory.pi_poissonMeasure_eq_withDensity
+- InformationTheory.klDiv_map_eq_of_ae_leftInverse
+- InformationTheory.isGreatest_integral_sub_toReal_klDiv
+- InformationTheory.klDiv_poissonMeasure
+- InformationTheory.klDiv_pi_poissonMeasure
+- MeasureTheory.Measure.poissonLaw_withDensity_eq
+- InformationTheory.klDiv_poissonLaw_withDensity
+- ProbabilityTheory.ProductMalliavin.covariance_eq_sum_hoeffding
+- InformationTheory.klDiv_map_eq_iff
+- InformationTheory.integral_sub_integral_le_sqrt_klDiv
+- MeasureTheory.abs_measureReal_Iio_sub_le_rpow
+- ProbabilityTheory.DiscreteMalliavin.variance_uStatistic
+- ProbabilityTheory.mgf_sub_integral_pi_poissonMeasure_le
+- InformationTheory.mul_klFun_le_toReal_klDiv_poissonMeasure
+- InformationTheory.mul_klFun_le_toReal_klDiv_pi_poissonMeasure
+- InformationTheory.mul_klFun_le_toReal_klDiv_poissonLaw
+- ProbabilityTheory.ProductMalliavin.integral_sq_eq_sum_hoeffding
+- ProbabilityTheory.ProductMalliavin.tendsto_eLpNorm_sum_hoeffdingKeep_sub
+- MeasureTheory.abs_measureReal_orthant_sub_le_sqrt
+- MeasureTheory.abs_measureReal_convex_pi_sub_le
+- ProbabilityTheory.DiscreteMalliavin.hoeffding_eq_of_sum
+- ProbabilityTheory.DiscreteMalliavin.ouSemigroup_eq_resample
+- ProbabilityTheory.DiscreteMalliavin.integral_ouSemigroup
+- ProbabilityTheory.DiscreteMalliavin.ouSemigroup_grad_eq_resample
+- ProbabilityTheory.mutuallySingular_infinitePi_poissonMeasure
+- ProbabilityTheory.infinitePi_poissonMeasure_eq_withDensity
+- ProbabilityTheory.infinitePi_poissonMeasure_equivalent_iff
+- ProbabilityTheory.lindeberg_of_tendstoInDistribution_sum
+- ProbabilityTheory.tendstoInDistribution_sum_iff_lindeberg
+- ProbabilityTheory.ProductMalliavin.abs_integral_sub_gaussianReal_le_fourthMoment_pi
+- ProbabilityTheory.steinSolution_indicator_Iic
+- ProbabilityTheory.abs_steinKolmogorovDeriv_le
+- ProbabilityTheory.tendstoInDistribution_gaussian_of_mul_add_mul
+- ProbabilityTheory.integral_steinOperator_eq_zero_iff
+- ProbabilityTheory.DoblerPeccati.dpConstant_two
+- ProbabilityTheory.DoblerPeccati.centralBinom_coeff_lt_dpConstant
+- MeasureTheory.abs_measureReal_convex_sub_gaussian_map_le
+- ProbabilityTheory.Kakutani.kakutani_rnDeriv
+- ProbabilityTheory.Kakutani.infinitePi_equivalent_or_mutuallySingular
+- ProbabilityTheory.Kakutani.infinitePi_poissonMeasure_absolutelyContinuous_iff
+- MeasureTheory.Measure.poissonLaw_withDensity_absolutelyContinuous_iff
+- MeasureTheory.Measure.poissonLaw_withDensity_equivalent_or_mutuallySingular
+- MeasureTheory.Measure.lintegral_comp_map_mul_rnDeriv_poissonLaw
+- ProbabilityTheory.ProductMalliavin.tendsto_eLpNorm_clark_condExp
+- ProbabilityTheory.MarkedPointProcess.markedSurvival_eq_expNeg
+- ProbabilityTheory.MarkedPointProcess.existsUnique_mpp_markedHazard
+- ProbabilityTheory.MarkedPointProcess.martingale_mppCompensatedIntegral
+- ProbabilityTheory.MarkedPointProcess.ae_eq_mppCompensator_of_isCompensator
+- ProbabilityTheory.MarkedPointProcess.eq_mppLaw_girsanovKernel_iff
+- ProbabilityTheory.MarkedPointProcess.klDiv_map_mppHist_mppLaw_girsanovKernel_eq_sum
+- ProbabilityTheory.MarkedPointProcess.exists_condExp_mppRepresentation_isometry_of_memLp
+- ProbabilityTheory.MarkedPointProcess.exists_mppRepresentation_of_martingale
+- ProbabilityTheory.MarkedPointProcess.uniformIntegrable_iff_girsanovKernel_absolutelyContinuous
+- ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_equivalent_of_hellinger
+- ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_mutuallySingular
+- ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_equivalent_iff
+- ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_eq_setLIntegral_of_subset
+- InformationTheory.isLUB_integral_sub_toReal_klDiv
+- ProbabilityTheory.abs_steinSolution_succ_sub_le
+- ProbabilityTheory.abs_measureReal_sum_mem_sub_poissonMeasure_le
+- ProbabilityTheory.IsPoissonRandomMeasure.cgf_sub_integral_le
+- MeasureTheory.ProbabilityMeasure.tendstoUniformly_cdf_of_tendsto
+- ProbabilityTheory.MarkedPointProcess.exists_hasPredictableIntensity
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.integral_apply_path_of_ae_finite
+- MeasureTheory.apply_eq_add_sum_jump_add_integral
+- ProbabilityTheory.eLpNorm_martingale_sq_le
+- TauCeti.IsAnnouncingSequence.strictPast_eq_iSup
+- MeasurableSet.isPredictableTime_debut
+- MeasureTheory.Supermartingale.exists_ae_tendsto_of_isRightContinuous
+- MeasureTheory.Supermartingale.condExp_stoppedValueTerminal_ae_le_restrict_le
+- MeasureTheory.isUniformlyIntegrableMartingale_iff_uniformIntegrable_stoppedValue
+- MeasureTheory.isUniformlyIntegrableMartingale_iff_integral_stoppedValueTerminal
+- MeasureTheory.IsFiniteVariationProcess.existsUnique_isIncreasingProcess_sub
+- MeasureTheory.IsStronglyPredictable.variationProcess
+- MeasureTheory.IsStoppingTime.isUniformlyIntegrableMartingale_indicator_le_iff
+- MeasureTheory.Adapted.isStronglyPredictable_leftLim
+- MeasureTheory.isCompensator_iff
+- ProbabilityTheory.MarkedPointProcess.HasRandomMeasureIntensity.eLpNorm_compensatedL2Integral
+- ProbabilityTheory.MarkedPointProcess.HasRandomMeasureIntensity.isPoissonRandomMeasure
+- ProbabilityTheory.MarkedPointProcess.trim_iSup_mppLaw_hawkesFactor_mutuallySingular
+- ProbabilityTheory.MarkedPointProcess.iSup_mppIntensityEnergy_sub_eq_zero_iff
+- ProbabilityTheory.MarkedPointProcess.IsPoissonRandomMeasure.hasIndepIncrements_levyJumpProcess
+- ProbabilityTheory.MarkedPointProcess.clockMarkInverse_clockMarkPath_of_mem
+- MeasureTheory.sq_integral_norm_fourier_le
+- MeasureTheory.exists_symm_step_kernel_of_bounds
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.marking
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.thin
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.super
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.lintegral_pointCount_pow_ne_top
+- ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.integral_apply_path_of_growth
+main_results:
+- declaration: ProbabilityTheory.DiscreteMalliavin.wasserstein_gaussianReal_le
+  informal: On a finite product of finite probability spaces, for a centred functional F with G =
+    -L⁻¹F, the 1-Wasserstein distance between the law of F and the standard Gaussian is at most
+    (1 + √(2/π)) E|1 - ∑_a D_a F · D_a G| + ∑_a E[|D_a G| · E'_a (F - F^(a))²], where F^(a) is F
+    with the a-th variable replaced by an independent copy and E'_a averages over that copy.
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for independent
+    random variables, Stoch. Process. Appl. 129 (2019), 2611–2653, Theorem 5.9.
+    This finite-product variant uses all 1-Lipschitz tests and the Gaussian Stein coefficient
+    1 + √(2/π) on the gradient discrepancy.
+- declaration: ProbabilityTheory.DiscreteMalliavin.abs_expect_deriv_sub_mul_le
+  informal: On a finite product of finite probability spaces, for a centred functional F with G =
+    -L⁻¹F and a differentiable f with |f'| ≤ A and f' B-Lipschitz, |E[f'(F) - F f(F)]| ≤ A E|1 -
+    ∑_a D_a F · D_a G| + (B/2) ∑_a E[|D_a G| · E'_a (F - F^(a))²].
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for independent
+    random variables, Stoch. Process. Appl. 129 (2019), 2611–2653, §5.2.
+    This auxiliary inequality extracts their coordinate resampling and Taylor argument with
+    abstract bounds on the derivative and its Lipschitz constant.
+- declaration: ProbabilityTheory.lipschitzWith_deriv_steinSolution
+  informal: For a K-Lipschitz function h, the solution f_h of the Gaussian Stein equation f'(w) -
+    w f(w) = h(w) - E h(Z) has a 2K-Lipschitz derivative.
+  source_ref: L. H. Y. Chen, L. Goldstein and Q.-M. Shao, Normal Approximation by Stein's Method,
+    Springer (2011), Lemma 2.4.
+- declaration: ProbabilityTheory.abs_deriv_steinSolution_le
+  informal: For a K-Lipschitz function h, the derivative of the solution f_h of the Gaussian Stein
+    equation is bounded by (1 + √(2/π)) K.
+  source_ref: L. H. Y. Chen, L. Goldstein and Q.-M. Shao, Normal Approximation by Stein's Method,
+    Springer (2011), Lemma 2.4 (with the sharper constant √(2/π)).
+- declaration: ProbabilityTheory.abs_deriv_steinSolution_le_sqrt_two_div_pi
+  informal: For a K-Lipschitz function h, the derivative of the solution f_h of the Gaussian Stein
+    equation is bounded by √(2/π) K.
+  source_ref: L. H. Y. Chen, L. Goldstein and Q.-M. Shao, Normal Approximation by Stein's Method,
+    Springer (2011), Lemma 2.4.
+- declaration: MeasureTheory.abs_measureReal_Iio_sub_le_sqrt
+  informal: Let μ be a probability measure on ℝ with a density bounded by C, and ν a
+    probability measure with |∫ h dν - ∫ h dμ| ≤ d for every 1-Lipschitz function h. Then
+    |ν(-∞, x) - μ(-∞, x)| ≤ √(2 C d) for every real x; that is, the Kolmogorov distance is at
+    most the square root of 2 C times the 1-Wasserstein distance
+    when both measures have finite first moments.
+  source_ref: N. Ross, Fundamentals of Stein's method, Probab. Surveys 8 (2011), 210–293,
+    Proposition 1.2.
+- declaration: ProbabilityTheory.DiscreteMalliavin.integration_by_parts
+  informal: On a finite product of finite probability spaces, with D_a F = F - E[F | X_b, b ≠
+    a] and δ U = ∑_a D_a U_a, one has ∑_a E[D_a F · U_a] = E[F · δ U] for every functional F
+    and every family U.
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for independent
+    random variables, Stoch. Process. Appl. 129 (2019), 2611–2653.
+- declaration: ProbabilityTheory.DiscreteMalliavin.sum_hoeffding
+  informal: On a finite product of finite probability spaces, every functional F is the sum,
+    over the subsets S of the index set, of its Hoeffding components π_S F = ∑_{T ⊆ S}
+    (-1)^{|S \ T|} E[F | X_T].
+  source_ref: C. Döbler, New bounds for normal approximation on product spaces with applications
+    to monochromatic edges, random sums and an infinite de Jong CLT, arXiv:2403.14334,
+    equations (10)–(11). Hoeffding's 1948 decomposition of U-statistics is background.
+- declaration: ProbabilityTheory.DiscreteMalliavin.numberOp_eq_iff_chaos
+  informal: For the number operator L = -∑_a D_a on a finite product of finite probability
+    spaces and every natural number k, a functional F satisfies L F = -k F if and only if F
+    equals its projection on the k-th chaos.
+  source_ref: C. Döbler, New bounds for normal approximation on product spaces,
+    arXiv:2403.14334, Proposition 2.9, specialized to finite products.
+- declaration: ProbabilityTheory.DiscreteMalliavin.covariance_eq
+  informal: On a finite product of finite probability spaces, Cov(F, G) = ∑_a E[D_a F · D_a
+    (-L⁻¹ G)], where L⁻¹ is the pseudo-inverse of the number operator.
+  source_ref: C. Döbler, New bounds for normal approximation on product spaces,
+    arXiv:2403.14334, Proposition 2.13, with the arguments interchanged by covariance symmetry.
+- declaration: ProbabilityTheory.integral_sq_sum_coeff_prod_centered
+  informal: For an independent family of uniformly bounded real random variables X_i with means
+    m_i, a finite family T of finite index sets and real coefficients a_J, E[(∑_{J ∈ T} a_J ∏_{i ∈ J} (X_i
+    - m_i))²] = ∑_{J ∈ T} a_J² ∏_{i ∈ J} Var(X_i).
+  source_ref: A finite-product consequence of independence and orthogonality of the centered
+    products. Hoeffding's 1948 decomposition of U-statistics is background.
+- declaration: ProbabilityTheory.integral_mul_poissonMeasure
+  informal: For the Poisson law Po(r) and any real function f on the natural numbers,
+    the Bochner integrals satisfy ∫ n f(n) dPo(r) = r ∫ f(n + 1) dPo(r).
+    Mathlib assigns zero to a Bochner integral whose integrand is nonintegrable.
+  source_ref: J. Mecke, Stationäre zufällige Maße auf lokalkompakten Abelschen Gruppen, Z.
+    Wahrscheinlichkeitstheorie verw. Geb. 9 (1967), 36–58, equation (3.1); G. Last and M. Penrose,
+    Lectures on the Poisson Process (2017), Proposition 1.1. The formal result is the signed
+    Bochner-integral form of the scalar identity.
+- declaration: ProbabilityTheory.pi_poissonMeasure_eq_withDensity
+  informal: For finitely many positive intensities l_i and nonnegative intensities m_i, the
+    product of the Poisson distributions with parameters m_i has density ∏_i exp(l_i - m_i)
+    (m_i / l_i)^{n_i} with respect to the product of the Poisson distributions with
+    parameters l_i.
+  source_ref: G. Last and M. Penrose, Lectures on the Poisson Process, Cambridge University Press
+    (2017).
+- declaration: InformationTheory.klDiv_map_eq_of_ae_leftInverse
+  informal: Let Y map between measurable spaces and let μ and ν be finite measures on its
+    domain. If Y and a left inverse Z are measurable and Z ∘ Y equals the identity almost
+    everywhere under each of μ and ν, then KL(Y_*μ ‖ Y_*ν) = KL(μ ‖ ν).
+- declaration: InformationTheory.isGreatest_integral_sub_toReal_klDiv
+  informal: For a probability measure ρ and a function f such that exp f and f exp f are
+    ρ-integrable, log ∫ exp f dρ is the greatest value of ∫ f dμ - KL(μ ‖ ρ) over the
+    probability measures μ ≪ ρ for which f and the log-likelihood ratio are μ-integrable,
+    attained at the tilted measure of density exp f / ∫ exp f dρ.
+  source_ref: M. D. Donsker and S. R. S. Varadhan, Asymptotic evaluation of certain Markov
+    process expectations for large time. I, Comm. Pure Appl. Math. 28 (1975), 1–47.
+- declaration: InformationTheory.klDiv_poissonMeasure
+  informal: For positive reals a and b, the Kullback–Leibler divergence of the Poisson
+    distribution with parameter a from the Poisson distribution with parameter b is a log(a /
+    b) - a + b.
+- declaration: InformationTheory.klDiv_pi_poissonMeasure
+  informal: For positive rates a_i and b_i indexed by a finite set, the Kullback–Leibler
+    divergence of the product of the Poisson laws with rates a_i from the product with
+    rates b_i is ∑_i (a_i log(a_i / b_i) - a_i + b_i).
+- declaration: MeasureTheory.Measure.poissonLaw_withDensity_eq
+  informal: Let Λ be a finite measure and φ a measurable function with 0 < φ < ∞ and ∫ φ dΛ <
+    ∞. The law of the Poisson random measure with intensity φΛ has density ξ ↦ exp(Λ(X) -
+    (φΛ)(X)) ∏_{x ∈ ξ} φ(x) (product over the atoms of ξ, with multiplicity) with respect to
+    the law of the Poisson random measure with intensity Λ.
+  source_ref: A. F. Karr, Point Processes and Their Statistical Inference, 2nd ed. (1991);
+    R.-D. Reiss, A Course on Point Processes, Springer (1993), doi:10.1007/978-1-4613-9308-5.
+- declaration: InformationTheory.klDiv_poissonLaw_withDensity
+  informal: Under the same hypotheses, and if φ log φ is Λ-integrable, the Kullback–Leibler
+    divergence of the Poisson random measure with intensity φΛ from the one with intensity Λ
+    is ∫ (φ log φ - φ + 1) dΛ.
+  source_ref: L. Leskelä, Information divergences and likelihood ratios of Poisson processes and
+    point patterns, IEEE Trans. Inform. Theory (2024), doi:10.1109/TIT.2024.3472448.
+- declaration: ProbabilityTheory.ProductMalliavin.covariance_eq_sum_hoeffding
+  informal: For independent variables X_i (i in a finite set) with values in arbitrary
+    measurable spaces and bounded measurable functionals F and G of them, Cov(F, G) is the sum
+    over the nonempty subsets S of E[F_S G_S], where F_S = ∑_{T ⊆ S} (-1)^{|S \ T|} E[F |
+    X_T] is the Hoeffding component of F on S.
+  source_ref: Polarization of the orthogonal ANOVA decomposition for independent inputs in
+    B. Efron and C. Stein, The jackknife estimate of variance, Ann. Statist. 9 (1981), §2,
+    doi:10.1214/aos/1176345462. The U-statistic precursor is W. Hoeffding, A class of statistics
+    with asymptotically normal distribution, Ann. Math. Statist. 19 (1948),
+    doi:10.1214/aoms/1177730196.
+- declaration: InformationTheory.klDiv_map_eq_iff
+  informal: Let μ and ν be finite measures with KL(μ ‖ ν) < ∞ and Y a measurable map. Then
+    KL(Y_*μ ‖ Y_*ν) = KL(μ ‖ ν) if and only if μ = g(Y) · ν for some measurable g ≥ 0, that is,
+    Y is sufficient for {μ, ν}.
+  source_ref: S. Kullback and R. A. Leibler, On information and sufficiency, Ann. Math. Statist.
+    22 (1951), 79–86, doi:10.1214/aoms/1177729694. The proof uses Csiszár's Pythagorean identity
+    for the I-projection, Ann. Probab. 3 (1975), 146–158, doi:10.1214/aop/1176996454.
+- declaration: InformationTheory.integral_sub_integral_le_sqrt_klDiv
+  informal: Let ρ and μ be probability measures with KL(μ ‖ ρ) < ∞ and f a μ-integrable function
+    such that f - ∫ f dρ is sub-Gaussian with variance proxy c under ρ. Then ∫ f dμ - ∫ f dρ ≤
+    √(2 c KL(μ ‖ ρ)).
+  source_ref: S. G. Bobkov and F. Götze, Exponential integrability and transportation cost
+    related to logarithmic Sobolev inequalities, J. Funct. Anal. 163 (1999), 1–28,
+    doi:10.1006/jfan.1998.3326. This is the direction from exponential integrability to the
+    transport inequality, for one test function.
+- declaration: MeasureTheory.abs_measureReal_Iio_sub_le_rpow
+  informal: Let μ be a probability measure on ℝ with a density bounded by C and ν a probability
+    measure with |∫ h dν - ∫ h dμ| ≤ δ ≤ 1 for every C^k function h whose derivatives of order 0
+    to k are bounded by 1. Then |ν(-∞, t) - μ(-∞, t)| ≤ (C + K_k) δ^(1/(k+1)) for every t, where
+    K_k ≥ 1 bounds the first k derivatives of Mathlib's smooth transition function and is not
+    explicit.
+  source_ref: R. E. Gaunt and S. Li, Bounding Kolmogorov distances through Wasserstein and related
+    integral probability metrics, J. Math. Anal. Appl. 522 (2023), 126985,
+    doi:10.1016/j.jmaa.2022.126985, Proposition 2.1, which has the same exponent with explicit
+    constants and a larger class of test functions.
+- declaration: ProbabilityTheory.DiscreteMalliavin.variance_uStatistic
+  informal: Let X_1, …, X_n be i.i.d. with values in a finite set, h a symmetric kernel of order k
+    ≤ n and U_n = C(n,k)⁻¹ ∑_{|S| = k} h(X_S). Then Var(U_n) = C(n,k)⁻¹ ∑_{c=1}^{k} C(k,c)
+    C(n-k,k-c) σ_c², where σ_c² = Cov(h(X_S), h(X_T)) for |S| = |T| = k and |S ∩ T| = c.
+  source_ref: W. Hoeffding, A class of statistics with asymptotically normal distribution, Ann.
+    Math. Statist. 19 (1948), 293–325, doi:10.1214/aoms/1177730196, here for variables with
+    finite range.
+- declaration: ProbabilityTheory.mgf_sub_integral_pi_poissonMeasure_le
+  informal: Let r_i ≥ 0 for i in a finite set and F a function on ℕ^ι that changes by at most 1
+    when one coordinate increases by 1. Under the product of the Poisson laws Po(r_i), for t ≥
+    0, E exp(t (F - E F)) ≤ exp((∑ r_i)(e^t - t - 1)).
+  source_ref: S. G. Bobkov and M. Ledoux, On modified logarithmic Sobolev inequalities for
+    Bernoulli and Poisson measures, J. Funct. Anal. 156 (1998), 347–365,
+    doi:10.1006/jfan.1997.3187; L. Wu, A new modified logarithmic Sobolev inequality for Poisson
+    point processes and several applications, Probab. Theory Related Fields 118 (2000), 427–438,
+    doi:10.1007/PL00008749, Proposition 3.1, equation (3.5). The proof here uses the binomial
+    law and the Poisson limit theorem.
+- declaration: InformationTheory.mul_klFun_le_toReal_klDiv_poissonMeasure
+  informal: For r > 0, a function g on ℕ with |g(k + 1) - g(k)| ≤ 1 and a probability measure ν
+    on ℕ with KL(ν ‖ Po(r)) < ∞, r klFun(1 + |∫ g dν - ∫ g dPo(r)| / r) ≤ KL(ν ‖ Po(r)), where
+    klFun(1 + u) = (1 + u) log(1 + u) - u.
+  source_ref: Y. Ma, S. Shen, X. Wang, and L. Wu, Transportation inequalities from Poisson to
+    Gibbs measures, Bernoulli 17 (2011), 155–169, doi:10.3150/00-BEJ268, Proposition 2.8,
+    equation (2.5), tested against a single 1-Lipschitz observable.
+- declaration: InformationTheory.mul_klFun_le_toReal_klDiv_pi_poissonMeasure
+  informal: The same inequality for the product of the Poisson laws Po(r_i) over a finite set,
+    with r replaced by R = ∑ r_i > 0, for functions F on ℕ^ι that change by at most 1 when one
+    coordinate increases by 1.
+  source_ref: Y. Ma, S. Shen, X. Wang, and L. Wu, Transportation inequalities from Poisson to
+    Gibbs measures, Bernoulli 17 (2011), 155–169, doi:10.3150/00-BEJ268, Proposition 2.8,
+    equation (2.4), on the finite discrete intensity space.
+- declaration: InformationTheory.mul_klFun_le_toReal_klDiv_poissonLaw
+  informal: Let π be the law of a Poisson random measure with finite intensity Λ, Λ(X) > 0,
+    A_1, …, A_n disjoint measurable sets and Φ(ξ) = F(ξ(A_1), …, ξ(A_n)) with F as above. For
+    every probability measure ν with KL(ν ‖ π) < ∞, Λ(X) klFun(1 + |∫ Φ dν - ∫ Φ dπ| / Λ(X)) ≤
+    KL(ν ‖ π).
+  source_ref: Y. Ma, S. Shen, X. Wang, and L. Wu, Transportation inequalities from Poisson to
+    Gibbs measures, Bernoulli 17 (2011), 155–169, doi:10.3150/00-BEJ268, Proposition 2.8,
+    equation (2.4), tested against an observable of finitely many disjoint cell counts.
+- declaration: ProbabilityTheory.ProductMalliavin.integral_sq_eq_sum_hoeffding
+  informal: For a square-integrable functional F of finitely many independent variables with
+    arbitrary state spaces, E[F²] = ∑_S E[F_S²], where F_S are the components of the Hoeffding
+    decomposition. The components are in L², centred for S ≠ ∅ and orthogonal.
+  source_ref: B. Efron and C. Stein, The jackknife estimate of variance, Ann. Statist. 9 (1981),
+    586–596, doi:10.1214/aos/1176345462, Section 2.
+- declaration: ProbabilityTheory.ProductMalliavin.tendsto_eLpNorm_sum_hoeffdingKeep_sub
+  informal: For a square-integrable functional F of an independent sequence X_0, X_1, …, the
+    partial sums ∑_{S ⊆ {0, …, n}} F_S of its Hoeffding decomposition converge to F in L², by
+    the L^p martingale convergence theorem.
+  source_ref: S. Kwapień, On Hoeffding decomposition in L_p, Illinois J. Math. 54 (2010),
+    1205–1211, doi:10.1215/ijm/1336049990, Section 1; C. Döbler, On the Malliavin calculus on
+    product spaces and an infinite de Jong theorem, arXiv:2609.15725 (2026), Proposition 2.1.
+    The Malliavin construction follows L. Decreusefond and H. Halconruy, Stochastic Process.
+    Appl. 129 (2019), 2611–2653, doi:10.1016/j.spa.2018.07.019.
+- declaration: MeasureTheory.abs_measureReal_orthant_sub_le_sqrt
+  informal: Let μ, ν be probability measures on ℝ^d with the sup metric, where the marginals of μ
+    have densities bounded by C, and |∫ h dν - ∫ h dμ| ≤ δ for every 1-Lipschitz h. Then for
+    every orthant K = ∏ (-∞, t_i), |ν(K) - μ(K)| ≤ 2 √(2 d C δ).
+  source_ref: N. Ross, Fundamentals of Stein's method, Probab. Surveys 8 (2011), 210–293,
+    doi:10.1214/11-PS182, Proposition 1.2, extended from half-lines to orthants.
+- declaration: MeasureTheory.abs_measureReal_convex_pi_sub_le
+  informal: Let μ = ⊗ m_i on ℝ^d with the sup metric, where every m_i is a probability measure
+    with density bounded by C, and let ν satisfy |∫ h dν - ∫ h dμ| ≤ δ for every 1-Lipschitz h.
+    Then every measurable convex K satisfies |ν(K) - μ(K)| ≤ 4 d √(C δ). The boundary layer of K
+    is covered by d sets of points that leave the ε-neighbourhood of K along a coordinate axis,
+    each of μ-measure at most 4 d C ε by Fubini.
+  source_ref: N. Ross, Fundamentals of Stein's method, Probab. Surveys 8 (2011), 210–293,
+    doi:10.1214/11-PS182, Proposition 1.2, extended from half-lines to convex sets of R^d.
+- declaration: ProbabilityTheory.DiscreteMalliavin.hoeffding_eq_of_sum
+  informal: On a finite product of finite probability spaces, if F = ∑_S W_S where each W_S
+    depends only on the coordinates in S and is centred in each of them, then W_S is the S-th
+    Hoeffding component π_S F.
+  source_ref: B. Efron and C. Stein, The jackknife estimate of variance, Ann. Statist. 9 (1981),
+    586–596, doi:10.1214/aos/1176345462, Section 2.
+- declaration: ProbabilityTheory.DiscreteMalliavin.ouSemigroup_eq_resample
+  informal: The semigroup P_t = ∑_S e^{-|S| t} π_S generated by the number operator is the
+    resampling operator (the Mehler formula). For t ≥ 0 it refreshes each coordinate independently
+    with probability 1 - e^{-t} and keeps it with probability e^{-t}.
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for
+    independent random variables, Stoch. Process. Appl. 129 (2019), 2611–2653,
+    doi:10.1016/j.spa.2018.07.019, Theorem 2.12, with the keep and refresh probabilities as
+    above so that P_0 is the identity. The operator identity extends algebraically to all real t.
+- declaration: ProbabilityTheory.DiscreteMalliavin.integral_ouSemigroup
+  informal: For a centred functional F, -L⁻¹ F = ∫_0^∞ P_t F dt.
+  source_ref: C. Döbler, On the Malliavin calculus on product spaces and an infinite de Jong
+    theorem, arXiv:2609.15725v1, Lemma 2.14, specialized to finite products.
+- declaration: ProbabilityTheory.DiscreteMalliavin.ouSemigroup_grad_eq_resample
+  informal: The algebraic identities D_a P_t = P_t D_a and
+    P_t D_a F = e^{-t} P^{(a)}_t D_a F hold for every real t. For t ≥ 0 the operator
+    P^{(a)}_t refreshes the coordinates other than a.
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for
+    independent random variables, Stoch. Process. Appl. 129 (2019), 2611–2653,
+    doi:10.1016/j.spa.2018.07.019, Theorem 2.13, equation (6), with the semigroup on the right
+    acting on the coordinates other than a.
+- declaration: ProbabilityTheory.mutuallySingular_infinitePi_poissonMeasure
+  informal: For m > 0 and φ ≠ 1, the infinite products ⊗ Po(m) and ⊗ Po(φ m) on ℕ → ℕ are mutually
+    singular.
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948), 214–224,
+    doi:10.2307/1969123 (background). The Poisson result here follows directly from the
+    strong law of large numbers, including when φ = 0.
+- declaration: ProbabilityTheory.infinitePi_poissonMeasure_eq_withDensity
+  informal: If m_i ≠ 0 for all i and φ_i = 1 outside a finite set I, then ⊗ Po(φ_i m_i) has density
+    ∏_{i ∈ I} dPo(φ_i m_i)/dPo(m_i)(ω_i) with respect to ⊗ Po(m_i).
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948), 214–224,
+    doi:10.2307/1969123 (background). The one-sided density follows directly by multiplying
+    the finitely many marginal likelihood ratios and allows zero factors.
+- declaration: ProbabilityTheory.infinitePi_poissonMeasure_equivalent_iff
+  informal: If m_i = m₀ and φ_i = g for all i ≥ K, with m_i ≠ 0 and φ_i > 0, then ⊗ Po(φ_i m_i) and
+    ⊗ Po(m_i) are equivalent iff g = 1.
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948), 214–224,
+    doi:10.2307/1969123.
+- declaration: ProbabilityTheory.lindeberg_of_tendstoInDistribution_sum
+  informal: Feller's theorem. Let X_{n,i}, i in a finite set, be a triangular array whose n-th
+    row is independent, centred and square integrable on its own probability space, with row
+    variances summing to 1 for all large n and max_i Var X_{n,i} → 0. If the row sums converge in
+    distribution to a standard Gaussian, then for every ε > 0 the Lindeberg sum
+    ∑_i E[X_{n,i}²; |X_{n,i}| ≥ ε] tends to 0.
+  source_ref: W. Feller, Über den zentralen Grenzwertsatz der Wahrscheinlichkeitsrechnung,
+    Math. Z. 40 (1936), 521–559, doi:10.1007/BF01218878. The Lean proof uses the characteristic-function
+    product approximation in P. Billingsley, Probability and Measure, 3rd ed., Wiley, 1995,
+    Section 28, equation (28.7), and finishes the converse with a direct cosine-tail estimate.
+    Section 28, Example 28.4 gives the corresponding Gaussian characterization.
+- declaration: ProbabilityTheory.tendstoInDistribution_sum_iff_lindeberg
+  informal: Under the same hypotheses on the array (independent centred square-integrable rows,
+    row variances eventually summing to 1, max_i Var X_{n,i} → 0), the row sums converge in
+    distribution to a standard Gaussian if and only if the Lindeberg condition holds. The
+    sufficiency direction is Tau Ceti's HasLaw.tendstoInDistribution_sum_of_lindeberg.
+  source_ref: W. Feller, Über den zentralen Grenzwertsatz der Wahrscheinlichkeitsrechnung,
+    Math. Z. 40 (1936), 521–559, doi:10.1007/BF01218878.
+- declaration: ProbabilityTheory.ProductMalliavin.abs_integral_sub_gaussianReal_le_fourthMoment_pi
+  informal: On a finite product of arbitrary probability spaces, let F ∈ L⁴ with E[F²] = 1
+    satisfy ∑_a (F - E_a F) = k F almost everywhere for some k ≥ 1 (F lies in the k-th Hoeffding
+    chaos), and assume that F² - 1 has no Hoeffding components of order > 2k; both conditions
+    are hypotheses. Then for every 1-Lipschitz h,
+    |E h(F) - E h(N)| ≤ √(2/π) √((E[F⁴] - 3)/3 + R/(12k)) + √(R/(2k)), where N is standard
+    Gaussian and R = ∑_a E E'[(F(x) - F(x^a))⁴], x^a being x with its a-th coordinate resampled.
+  source_ref: C. Döbler and G. Peccati, Quantitative de Jong theorems in any dimension,
+    Electron. J. Probab. 22 (2017), paper no. 2, doi:10.1214/16-EJP19. The Lean result is a
+    resampling variant inspired by the proof of Theorem 1.3. It uses an explicit fourth-order
+    resampling remainder R and assumes that the components of F² − 1 above order 2k vanish.
+- declaration: ProbabilityTheory.steinSolution_indicator_Iic
+  informal: The solution of the Gaussian Stein equation f'(w) - w f(w) = 1_{w ≤ z} - Φ(z) given
+    by the standard formula is f_z(w) = (Φ(min(w, z)) - Φ(w) Φ(z)) / φ(w).
+  source_ref: L. H. Y. Chen, L. Goldstein and Q.-M. Shao, Normal Approximation by Stein's
+    Method, Springer, 2011, doi:10.1007/978-3-642-15007-4, Section 2.1, equation (2.3).
+- declaration: ProbabilityTheory.abs_steinKolmogorovDeriv_le
+  informal: For all w and z, |f_z'(w)| ≤ 1, where f_z'(w) = w f_z(w) + 1_{w ≤ z} - Φ(z) is the
+    derivative of f_z off z and its left derivative at z.
+  source_ref: L. H. Y. Chen, L. Goldstein and Q.-M. Shao, Normal Approximation by Stein's
+    Method, Springer, 2011, doi:10.1007/978-3-642-15007-4, Lemma 2.3.
+- declaration: ProbabilityTheory.tendstoInDistribution_gaussian_of_mul_add_mul
+  informal: Gaussian deconvolution. Let U_k and V_k be independent and square integrable on
+    probability spaces that may depend on k, with E[U_k²] ≤ 1 and E[V_k²] ≤ 1. Let a_k → a₀ and b_k → b₀ with
+    a₀² + b₀² = 1 and b₀ ≠ 0. If U_k converges in distribution to N(0, 1) (or a₀ = 0) and
+    a_k U_k + b_k V_k converges in distribution to N(0, 1), then V_k converges in distribution
+    to N(0, 1).
+  source_ref: Proved with characteristic functions and Lévy's continuity theorem, P. Billingsley,
+    Probability and Measure, 3rd ed., Wiley, 1995, Theorem 26.3.
+- declaration: ProbabilityTheory.integral_steinOperator_eq_zero_iff
+  informal: A probability measure μ on ℝ with a finite first moment is the standard Gaussian law
+    if and only if ∫ (f'(x) - x f(x)) dμ(x) = 0 for every twice differentiable f with |f| ≤ a,
+    |f'| ≤ b and |f''| ≤ c, for any fixed a, b, c > 0.
+  source_ref: C. Stein, A bound for the error in the normal approximation to the distribution of
+    a sum of dependent random variables, Proc. Sixth Berkeley Symp. Math. Statist. Probab. 2
+    (1972), 583–602; N. Ross, Fundamentals of Stein's method, Probab. Surveys 8 (2011),
+    210–293, doi:10.1214/11-PS182, Lemma 2.1, here for a smaller class of test functions.
+- declaration: ProbabilityTheory.DoblerPeccati.dpConstant_two
+  informal: Döbler and Peccati's combinatorial constant C_d, defined as d! (d-1)! times the sum
+    over the orbits of the symmetric group on the quadruples of d-sets induced by their set T of
+    the inverse orders of the stabilisers, equals 19 for d = 2.
+  source_ref: C. Döbler and G. Peccati, Quantitative de Jong theorems in any dimension, Electron.
+    J. Probab. 22 (2017), paper no. 2, 1–35, doi:10.1214/16-EJP19. The orbit sum in
+    arXiv:1603.00804v4, equation (50), gives 19. Proposition 2.9 permits C_2 = 13 in the bound.
+- declaration: ProbabilityTheory.DoblerPeccati.centralBinom_coeff_lt_dpConstant
+  informal: For every k ≥ 1, 6 (2k - 1) (C(2k - 2, k - 1) + 2) < 12 (C_k + 2k), where C_k is the
+    Döbler–Peccati constant of order k. The proof uses the exact values C_1, …, C_10 and the bound
+    (k - 1)! ≤ C_k.
+  source_ref: The comparison is proved in Lean using the orbit sum defined in C. Döbler and
+    G. Peccati, Quantitative de Jong theorems in any dimension, arXiv:1603.00804v4, equation (50).
+- declaration: MeasureTheory.abs_measureReal_convex_sub_gaussian_map_le
+  informal: Let A be an invertible linear map of ℝ^d with the sup norm, Z a standard Gaussian
+    vector, ν a probability measure and δ ≥ 0. If |∫ h dν - E h(A Z)| ≤ δ for every 1-Lipschitz h,
+    then every measurable convex K
+    satisfies |ν(K) - P(A Z ∈ K)| ≤ 2 d √(2 ‖A⁻¹‖ δ).
+  source_ref: N. Ross, Fundamentals of Stein's method, Probab. Surveys 8 (2011), 210–293,
+    doi:10.1214/11-PS182, Proposition 1.2, extended from half-lines to convex sets and to the
+    correlated Gaussian law of A Z.
+- declaration: ProbabilityTheory.Kakutani.kakutani_rnDeriv
+  informal: Let μ_i and ν_i be probability measures with ν_i ≪ μ_i. Then ⊗ ν_i ≪ ⊗ μ_i iff
+    ∑_i (1 - ∫ √(dν_i/dμ_i) dμ_i) < ∞, and ⊗ μ_i and ⊗ ν_i are mutually singular otherwise.
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948),
+    214–224, doi:10.2307/1969123. The proof shows that the density martingale is Cauchy in L¹
+    through the Hellinger affinities, and uses the Borel–Cantelli lemma for singularity.
+- declaration: ProbabilityTheory.Kakutani.infinitePi_equivalent_or_mutuallySingular
+  informal: If μ_i and ν_i are equivalent probability measures for every i, then ⊗ μ_i and ⊗ ν_i
+    are either equivalent or mutually singular.
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948),
+    214–224, doi:10.2307/1969123.
+- declaration: ProbabilityTheory.Kakutani.infinitePi_poissonMeasure_absolutelyContinuous_iff
+  informal: For rates m_i > 0 and r_i ≥ 0, ⊗ Po(r_i) ≪ ⊗ Po(m_i) iff ∑_i (√m_i - √r_i)² < ∞.
+  source_ref: S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948),
+    214–224, doi:10.2307/1969123, with the Hellinger affinity
+    H(Po(a), Po(b)) = exp(-(√a - √b)² / 2).
+- declaration: MeasureTheory.Measure.poissonLaw_withDensity_absolutelyContinuous_iff
+  informal: Let Λ be a σ-finite measure and φ measurable with 0 < φ < ∞ and φΛ σ-finite. The
+    Poisson random measure law with intensity φΛ is absolutely continuous with respect to the one
+    with intensity Λ iff ∫ (1 - √φ)² dΛ < ∞.
+  source_ref: Y. Takahashi, Absolute continuity of Poisson random fields, Publ. Res. Inst. Math.
+    Sci. 26 (1990), 629–647, doi:10.2977/prims/1195170849, for the Radon setting. L. Leskelä,
+    Information divergences and likelihood ratios of Poisson processes and point patterns,
+    arXiv:2404.00294, Theorems 5.5–5.6, gives the general measurable-space results. The Lean
+    proof cuts the space into cells of finite mass and applies Kakutani to the restrictions.
+- declaration: MeasureTheory.Measure.poissonLaw_withDensity_equivalent_or_mutuallySingular
+  informal: Under the same hypotheses, the Poisson laws with intensities φΛ and Λ are either
+    equivalent or mutually singular.
+  source_ref: L. Leskelä, Information divergences and likelihood ratios of Poisson processes
+    and point patterns, arXiv:2404.00294, Theorem 5.6. Takahashi treats the antecedent Radon case.
+- declaration: MeasureTheory.Measure.lintegral_comp_map_mul_rnDeriv_poissonLaw
+  informal: Let π and π_φ be the Poisson laws with σ-finite intensities Λ and φΛ and measurable
+    0 < φ < ∞, with ∫ (1 - √φ)² dΛ < ∞ and Z = dπ_φ/dπ. If a measurable γ maps φΛ to Λ, then
+    E_π[f(γ_# ξ) Z(ξ)] = E_π[f(ξ)] for every measurable f ≥ 0.
+  source_ref: Combines the mapping theorem for Poisson processes (G. Last and M. Penrose,
+    Lectures on the Poisson Process, Cambridge University Press (2017),
+    doi:10.1017/9781316104477, Theorem 5.1) with the change of intensity in the equivalent case
+    of the Poisson dichotomy on general measurable spaces in L. Leskelä, arXiv:2404.00294,
+    Theorems 5.5–5.6.
+- declaration: ProbabilityTheory.ProductMalliavin.tendsto_eLpNorm_clark_condExp
+  informal: For a square-integrable functional F of an independent sequence X_0, X_1, …,
+    ∑_{a < n} E[F - E[F | X_j, j ≠ a] | X_0, …, X_a] → F - E[F] in L². This is the Clark formula
+    F = E[F] + ∑_a E[D_a F | X_0, …, X_a] for the gradient D_a F = F - E[F | X_j, j ≠ a].
+  source_ref: L. Decreusefond and H. Halconruy, Malliavin and Dirichlet structures for
+    independent random variables, doi:10.1016/j.spa.2018.07.019, Lemma 3.2 and Theorem 3.3.
+    Their product formula is stated on the gradient domain. The Lean proof gives L² convergence
+    for all square-integrable functionals by grouping the Hoeffding expansion by greatest index.
+- declaration: ProbabilityTheory.MarkedPointProcess.markedSurvival_eq_expNeg
+  informal: Let G be a probability measure on [0, ∞] × E, the law of the next point (T, Z), and
+    L_G(dt, dz) = 1{t < ∞} G(dt, dz) / G([t, ∞] × E) its hazard measure. If L_G has no atoms in
+    time, then G([t, ∞] × E) = exp(-L_G([0, t) × E)) for every t ∈ [0, ∞], with exp(-∞) = 0.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, where the hazard measure gives the explicit compensator
+    of Proposition 3.1. The exponential formula is proved through the Volterra equation S(t) = 1 -
+    ∫_{[0, t)} S dL_G and a Gronwall argument.'
+- declaration: ProbabilityTheory.MarkedPointProcess.existsUnique_mpp_markedHazard
+  informal: Let μ₀ be a probability law on [0, ∞] × E, E standard Borel, and G_n Markov kernels from
+    histories (T_i, Z_i)_{i ≤ n} to [0, ∞] × E, each G_n(y) carried by {T > T_n(y)} ∪ {T = ∞} and
+    putting the mark z₀ at T = ∞. There is exactly one probability law on sequences (T_n, Z_n) whose
+    times increase strictly while finite, with initial law μ₀ and with Z_{n+1} = z₀ whenever
+    T_{n+1} = ∞, almost surely. For each n, the conditional law of the next point has hazard measure
+    L_{G_n} for almost every history.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorem 3.4 for uniqueness. The Lean existence
+    statement starts with Markov kernels for the next point and uses the Ionescu-Tulcea theorem.
+    Jacod treats existence from a predictable projection in Theorem 3.6.'
+- declaration: ProbabilityTheory.MarkedPointProcess.martingale_mppCompensatedIntegral
+  informal: Let (T_n, Z_n) be a marked point process with marks in a standard Borel space and
+    T_n < T_{n+1} or T_{n+1} = ∞ for every outcome and index. Let ξ be its counting measure
+    and ν = ∑_n 1{T_n < t ≤ T_{n+1}} L_{G_n(Y_n)}(dt, dz) its compensator, where G_n is the
+    conditional law of the next point given the history Y_n. For a real predictable f with
+    E ∫_{[0, t] × E} |f| dν < ∞ at every finite t, the process t ↦ ∫_{[0, t] × E} f dξ -
+    ∫_{[0, t] × E} f dν is a martingale at finite times for the natural filtration.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorem 2.1 for the predictable-projection identity,
+    Proposition 3.1 for the compensator, and Lemma 3.3 for predictable factorization. The unstopped
+    signed-integral martingale is a finite-expectation corollary.'
+- declaration: ProbabilityTheory.MarkedPointProcess.ae_eq_mppCompensator_of_isCompensator
+  informal: Assume T_n < T_{n+1} or T_{n+1} = ∞ for every outcome and index. Let ν' be a random
+    measure that coincides on each stratum (T_n, T_{n+1}] × E with an s-finite kernel applied to
+    the history Y_n and is carried by the union of the strata. If E ∫ H dξ = E ∫ H dν' for every
+    predictable H ≥ 0, then ν' equals the compensator ν almost surely.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorem 2.1 (uniqueness of the dual predictable
+    projection), for random measures given by kernels on the strata.'
+- declaration: ProbabilityTheory.MarkedPointProcess.eq_mppLaw_girsanovKernel_iff
+  informal: Let E be a nonempty standard Borel mark space, G_n Markov kernels for the next point,
+    μ₀ an initial probability law, and y_n ≥ 0 measurable. For each history x, suppose L_{G_n(x)}
+    has no time atoms, G_n(x) puts mark z₀ at infinity, and the tilted hazard y_n(x, ·) L_{G_n(x)}
+    has finite cumulative mass before every finite time. Its total mass is infinite whenever
+    G_n(x) gives no mass to infinity. Among probability laws Q with Z_{n+1} = z₀ whenever
+    T_{n+1} = ∞ almost surely, the law constructed from the tilted kernels is characterized by
+    initial law μ₀ and these tilted hazards for the conditional next-point laws, for almost
+    every history under Q.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorems 4.5 and 5.1 for the change of predictable
+    projection and likelihood ratio. The Lean characterization is a kernel-based variant
+    in terms of conditional next-point hazards.'
+- declaration: ProbabilityTheory.MarkedPointProcess.klDiv_map_mppHist_mppLaw_girsanovKernel_eq_sum
+  informal: Let P and P^y have common initial law μ₀ and next-point Markov kernels G_k and their
+    Girsanov tilts G_k^y. Assume E has measurable singletons and each tilt satisfies
+    GirsanovAdmissible at every history, including atomless time hazards and a fixed mark at
+    infinity. If the measurable density y satisfies 0 < ε ≤ y ≤ C < ∞, the relative entropy
+    of the laws of Y_n = (T_i, Z_i)_{i ≤ n} is
+    KL(P^y|σ(Y_n) ‖ P|σ(Y_n)) = ∑_{k < n} E^y ∫_{[0, T_{k+1}) × E} (y log y - y + 1) dL_{G_k(Y_k)}.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Section 5, for the density; S. Kullback and R. A.
+    Leibler, On information and sufficiency, Ann. Math. Statist. 22 (1951), 79–86,
+    doi:10.1214/aoms/1177729694, for relative entropy.'
+- declaration: ProbabilityTheory.MarkedPointProcess.exists_condExp_mppRepresentation_isometry_of_memLp
+  informal: Let (T_n, Z_n) be a marked point process with marks in a nonempty standard Borel
+    space, T_n < T_{n+1} or T_{n+1} = ∞ for every outcome and index, conditional laws of the
+    next point given the history with no atoms at finite times almost surely, and T_n → ∞ almost
+    surely. Let ξ be its counting measure and ν its compensator. For every h ∈ L²(P) there is a
+    predictable W, integrable on [0, t] × E for ξ and ν at every finite t almost surely, such that
+    for every finite t, E[h | F_t] = E[h | Y_0] + ∫_{[0, t] × E} W d(ξ - ν) almost surely on
+    {T_0 ≤ t}, E[(∫_{[0, t] × E} W d(ξ - ν))²] = E ∫_{[0, t] × E} W² dν, and
+    E[(E[h | F_t] - E[h | Y_0])²; T_0 ≤ t] = E ∫_{[0, t] × E} W² dν.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorem 5.4; C. S. Chou and P.-A. Meyer, Sur la
+    représentation des martingales comme intégrales stochastiques dans les processus ponctuels,
+    Séminaire de Probabilités IX, Lecture Notes in Math. 465 (1975), 226–236,
+    doi:10.1007/BFb0102993, for the unmarked representation. For the isometry, see R. Boel,
+    P. Varaiya and E. Wong, Martingales on jump processes. I, SIAM J. Control 13 (1975),
+    999–1021, doi:10.1137/0313063, Lemma 3.3, equation (3.4). The Lean proof computes the
+    second moment stratum by stratum and uses orthogonality between strata.'
+- declaration: ProbabilityTheory.MarkedPointProcess.exists_mppRepresentation_of_martingale
+  informal: Under the same hypotheses and T_0 = 0 almost surely, every martingale (M_t)_{t ≥ 0}
+    of the natural filtration indexed by [0, ∞) has a predictable integrand W, integrable on
+    [0, t] × E for ξ and ν at every finite t almost surely, with M_t = M_0 + ∫_{[0, t] × E}
+    W d(ξ - ν) almost surely for every t.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Theorem 5.4, for martingales; C. S. Chou and P.-A.
+    Meyer, Sur la représentation des martingales comme intégrales stochastiques dans les processus
+    ponctuels, Séminaire de Probabilités IX, Lecture Notes in Math. 465 (1975), 226–236,
+    doi:10.1007/BFb0102993.'
+- declaration: ProbabilityTheory.MarkedPointProcess.uniformIntegrable_iff_girsanovKernel_absolutelyContinuous
+  informal: On the canonical space, let P be the law built from Markov next-point kernels G_n, each
+    G_n(x) carried by later times or ∞, and P^y the law built from the Markov Girsanov kernels
+    with a measurable factor y. Assume both laws share the distribution of (T_0, Z_0) and P^y
+    does not explode before any finite time.
+    For any process L adapted to the natural filtration with L_t equal P-almost surely to the
+    Girsanov density at t, P^y is absolutely continuous with respect to P on F_∞ = ⨆_t F_t iff
+    (L_t)_{t ≥ 0} is uniformly integrable under P.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Section 5; J. Jacod, Calcul stochastique et problèmes
+    de martingales, Lecture Notes in Math. 714, Springer (1979), doi:10.1007/BFb0064907. The Lean
+    proof samples the filtration at integer times and uses the martingale convergence theorem.'
+- declaration: ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_equivalent_of_hellinger
+  informal: Let P be the marked Poisson process on the canonical space with finite mark intensity
+    ν and mark z₀ at ∞, and P^φ its Girsanov transform for a deterministic measurable factor φ
+    with 0 < ε ≤ φ ≤ C < ∞. Both laws share the distribution of (T_0, Z_0), with T_0 = s₀ almost
+    surely. The compensator of P^φ is φ(t, z) dt ν(dz) on (s₀, ∞] × E and has zero mass on
+    [0, s₀] × E. If the Hellinger integral ∫_{(s₀, ∞] × E} (√φ - 1)² dt ν(dz) is finite, P^φ and P
+    are equivalent on F_∞ = ⨆_t F_t.
+  source_ref: 'S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948),
+    214–224, doi:10.2307/1969123, for the product-measure precedent; J. Jacod, Multivariate point processes:
+    predictable projection, Radon–Nikodym derivatives, representation of martingales, Z.
+    Wahrscheinlichkeitstheorie verw. Gebiete 31 (1975), 235–253, doi:10.1007/BF00536010, Section 5,
+    for the density. The density martingale is bounded in L².'
+- declaration: ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_mutuallySingular
+  informal: In the same setting, with a common distribution of (T_0, Z_0), if the Hellinger
+    integral ∫_{(s₀, ∞] × E} (√φ - 1)² dt ν(dz) is infinite, P^φ and P are mutually singular on
+    F_∞ = ⨆_t F_t.
+  source_ref: 'S. Kakutani, On equivalence of infinite product measures, Ann. of Math. 49 (1948),
+    214–224, doi:10.2307/1969123; J. Jacod, Multivariate point processes: predictable projection,
+    Radon–Nikodym derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw.
+    Gebiete 31 (1975), 235–253, doi:10.1007/BF00536010, Section 5. The Lean proof shows E_P[√L_t] →
+    0.'
+- declaration: ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_equivalent_iff
+  informal: Let P be the marked Poisson process on the canonical space with finite mark intensity ν
+    and mark z₀ at ∞, and P^y its Girsanov transform for a random predictable factor y, a
+    measurable function of the history and the next point with 0 < ε ≤ y ≤ C < ∞. Both laws share
+    the distribution of (T_0, Z_0). Then P^y and P are equivalent on F_∞ = ⨆_t F_t iff the
+    Hellinger integral ∫_{(T_0, ∞] × E} (√φ - 1)² dt ν(dz) of the predictable factor process φ is
+    finite almost surely under P and under P^y.
+  source_ref: 'Yu. M. Kabanov, R. Sh. Liptser and A. N. Shiryaev, Absolute continuity and
+    singularity of locally absolutely continuous probability distributions. II, Math. USSR-Sb.
+    36 (1980), 31–58, doi:10.1070/SM1980v036n01ABEH001760, equation (155) and Theorem 20.
+    The Lean proof treats atomless compensators and localises at Hellinger crossing times.'
+- declaration: ProbabilityTheory.MarkedPointProcess.girsanovKernel_poissonMPPKernel_eq_setLIntegral_of_subset
+  informal: In the setting of the previous result, with a common distribution of (T_0, Z_0),
+    let τ be a stopping time of the natural filtration indexed by [0, ∞), possibly infinite.
+    For every F ∈ F_τ with F ⊆ {τ < ∞},
+    P^y(F) = ∫_F L_τ dP, where L_t = ∏_{T_k ≤ t, k ≥ 1} φ(T_k, Z_k) exp(-∫_{(T_0, t] × E} (φ - 1)
+    ds ν(dz)) is the explicit Girsanov density.
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010, Section 5. The Lean proof approximates bounded stopping
+    times by stopping times with countably many values.'
+- declaration: InformationTheory.isLUB_integral_sub_toReal_klDiv
+  informal: Let P be a probability measure and f measurable with E_P[e^f] < ∞. Then log E_P[e^f]
+    is the least upper bound of E_Q[f] - KL(Q ‖ P) over the probability measures Q with
+    KL(Q ‖ P) < ∞ under which f is integrable; f need not be bounded below.
+  source_ref: S. R. S. Varadhan, Large Deviations and Applications, Section 10,
+    doi:10.1137/1.9781611970241.ch10, for the entropy variational characterization with bounded
+    test functions. This formalization uses Tau Ceti's Gibbs inequality for the upper bound
+    and approaches the supremum by tilting with min f m.
+- declaration: ProbabilityTheory.abs_steinSolution_succ_sub_le
+  informal: 'Let r > 0 and A ⊆ ℕ, and let g be the solution of the Stein–Chen equation
+    r g(j + 1) - j g(j) = 1_A(j) - Po(r)(A) with g(0) = 0. Then
+    |g(m + 2) - g(m + 1)| ≤ (1 - e^{-r}) / r for every m, uniformly in A.'
+  source_ref: 'A. D. Barbour and G. K. Eagleson, Poisson approximation for some statistics based on
+    exchangeable trials, Adv. Appl. Probab. 15 (1983), 585–600, doi:10.2307/1426620.'
+- declaration: ProbabilityTheory.abs_measureReal_sum_mem_sub_poissonMeasure_le
+  informal: 'Let X_i be finitely many {0, 1}-valued random variables with means p_i and r = ∑ p_i > 0,
+    and let N_i ∋ i be such that X_i is independent of ∑_{j ∉ N_i} X_j. Then for every A ⊆ ℕ,
+    |P(∑ X_i ∈ A) - Po(r)(A)| ≤ min(1, 1/r) (∑_i ∑_{j ∈ N_i} p_i p_j
+    + ∑_i ∑_{j ∈ N_i, j ≠ i} E[X_i X_j]).'
+  source_ref: 'R. Arratia, L. Goldstein and L. Gordon, Two moments suffice for Poisson
+    approximations: the Chen-Stein method, Ann. Probab. 17 (1989), 9–25,
+    doi:10.1214/aop/1176991491, Theorem 1 with the sum-conditioned term b₃′ = 0.
+    The factor min(1, 1/r) follows from the increment bound of Barbour and Eagleson (1983).'
+- declaration: ProbabilityTheory.IsPoissonRandomMeasure.cgf_sub_integral_le
+  informal: 'Let N be a Poisson random measure with finite intensity Λ on a measurable space X, and
+    F a measurable functional of measures with |F(ξ + δ_x) - F(ξ)| ≤ 1 for all ξ and x. Then for
+    t ≥ 0, log E exp(t (F(N) - E F(N))) ≤ Λ(X) (e^t - t - 1). Neither boundedness nor integrability
+    of F is assumed.'
+  source_ref: 'L. Wu, A new modified logarithmic Sobolev inequality for Poisson point processes and
+    several applications, Probab. Theory Related Fields 118 (2000), 427–438,
+    doi:10.1007/PL00008749, Proposition 3.1, equation (3.5), gives the bounded-functional estimate
+    with absolute add-one increments. Proposition 3.2, equation (3.7), treats possibly unbounded
+    functionals with an increment of fixed sign at each point. Wu assumes a countably generated
+    σ-algebra. Lean extends the absolute unit add-one bound to possibly unbounded functionals of
+    a finite-intensity Poisson random measure on an arbitrary measurable space, using superposition
+    and splitting of the intensity.'
+- declaration: MeasureTheory.ProbabilityMeasure.tendstoUniformly_cdf_of_tendsto
+  informal: If probability measures on ℝ converge weakly to a probability measure without atoms, then
+    their distribution functions converge uniformly on ℝ.
+  source_ref: 'G. Pólya, Über den zentralen Grenzwertsatz der Wahrscheinlichkeitsrechnung und das
+    Momentenproblem, Math. Z. 8 (1920), Satz I, p. 173, doi:10.1007/BF01206525.
+    The Lean result is a weak-convergence corollary of the generalization to bounded monotone
+    functions along arbitrary filters.'
+- declaration: ProbabilityTheory.MarkedPointProcess.exists_hasPredictableIntensity
+  informal: 'Let ν be a finite measure on a nonempty standard Borel space, 0 < ε ≤ C, and let y_n be
+    measurable functions of the first n + 1 pairs (T_i, Z_i) and of (t, z) with ε ≤ y_n ≤ C. There is
+    a marked point process with T_0 = 0 whose predictable intensity with respect to ν equals
+    y_n((T_i, Z_i)_{i ≤ n}, t, z) for T_n < t ≤ T_{n+1}.'
+  source_ref: 'J. Jacod, Multivariate point processes: predictable projection, Radon–Nikodym
+    derivatives, representation of martingales, Z. Wahrscheinlichkeitstheorie verw. Gebiete 31
+    (1975), 235–253, doi:10.1007/BF00536010. The bounds on the factors and the finite measure ν
+    are assumptions of the Lean statement.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.integral_apply_path_of_ae_finite
+  informal: 'Let the points (T_n, Z_n) have predictable intensity λ on [0, τ] with respect to an
+    s-finite measure ν, with positive, strictly increasing finite event times and almost surely
+    finitely many events by τ. Let X_t = x₀ + ∑_{T_n ≤ t} c(T_n, Z_n) + ∫_0^t β ds with predictable
+    c and β in a separable Banach space, where E ∫∫ ‖c‖ λ and E ∫ ‖β‖ are finite. For a C¹ function
+    f with bounded derivative, f(X_τ) is integrable and E f(X_τ) = f(x₀) + E ∫_0^τ f''(X_{s-}) β_s ds
+    + E ∫_0^τ ∫ (f(X_{s-} + c(s, z)) - f(X_{s-})) λ(s, z) ν(dz) ds.'
+  source_ref: 'E. B. Dynkin, Markov Processes, Vol. I, Springer 1965, Chapter V,
+    doi:10.1007/978-3-662-00031-1, for Markov processes. The Lean statement concerns pure jump
+    processes with drift whose coefficients are predictable and need not be Markov, as in
+    P. Brémaud, Point Processes and Queues, Springer 1981, doi:10.1007/978-1-4684-9477-8.'
+- declaration: MeasureTheory.apply_eq_add_sum_jump_add_integral
+  informal: 'Let a path in a Banach space have integrable velocity b on [0, τ] and jumps j_i at
+    finitely many strictly increasing times t_i in [0, τ], with left-limit expression x(s-).
+    If f is C¹ on an open set containing the left limits and the values x(t_i-) + j_i,
+    then s ↦ f''(x(s-)) b(s) is integrable and
+    f(x(τ)) = f(x₀) + ∑_i (f(x(t_i-) + j_i) - f(x(t_i-))) + ∫_0^τ f''(x(s-)) b(s) ds,
+    where x₀ is the initial value before any jump at 0 and x(τ) includes any jump at τ.'
+  source_ref: 'P. Protter, Stochastic Integration and Differential Equations, 2nd ed., Springer
+    2005, Chapter II, Theorem 31, doi:10.1007/978-3-662-10061-5, for real processes of finite
+    variation. The Lean statement treats finitely many jumps and an absolutely continuous part, in a
+    Banach space.'
+- declaration: ProbabilityTheory.eLpNorm_martingale_sq_le
+  informal: 'For real p ≥ 2 and a real martingale M in L^p,
+    ‖M_n‖_p² ≤ ‖M_0‖_p² + (p - 1) ∑_{i < n} ‖M_{i+1} - M_i‖_p².'
+  source_ref: 'E. Rio, Moment inequalities for sums of dependent random variables under projective
+    conditions, J. Theoret. Probab. 22 (2009), 146–163, doi:10.1007/s10959-008-0155-9.
+    For the underlying curvature bound, see I. Pinelis, Optimum bounds for the distributions of
+    martingales in Banach spaces, Proposition 2.1 and inequality (2.3), Ann. Probab. 22 (1994),
+    1679–1706, doi:10.1214/aop/1176988477.'
+- declaration: TauCeti.IsAnnouncingSequence.strictPast_eq_iSup
+  informal: If stopping times σ_n increase to a random time τ and σ_n < τ on {τ > 0}, so that they
+    announce τ, then the σ-algebra F_{τ-} of the events strictly before τ is generated by the
+    σ-algebras F_{σ_n}, the events up to the stopping times σ_n.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Proposition 1.9(a), p. 9, with F_{τ-} as in (0.30).
+    The Lean statement holds for every filtration indexed by [0, ∞), with no usual conditions.'
+- declaration: MeasurableSet.isPredictableTime_debut
+  informal: For a right-continuous filtration complete for an s-finite measure P, let A ⊆ [0, ∞) × Ω
+    be predictable, and suppose the graph of its début D (the first time in the section of A, ∞ if
+    there is none) lies in A outside a P-null set of outcomes. Then D is a predictable time, that is
+    the stochastic interval [[0, D[[ is predictable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.14, second assertion, p. 11, after C.
+    Dellacherie, Capacités et processus stochastiques, Springer (1972), IV T 10. Predictable times
+    are those of definition (0.27); the proof does not use the section theorem.'
+- declaration: MeasureTheory.Supermartingale.exists_ae_tendsto_of_isRightContinuous
+  informal: Let X be a real supermartingale indexed by [0, ∞) for a finite measure, with almost
+    surely right-continuous paths and sup_t E(X_t⁻) < ∞. Then X_t converges almost surely as t → ∞
+    to an integrable variable measurable for F_∞ = ⨆_t F_t.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.17, p. 12, after P.-A. Meyer, Probabilités et
+    potentiel, VI T 6. Jacod''s supermartingales have càdlàg paths for a filtration satisfying the
+    usual conditions; the Lean statement asks for almost surely right-continuous paths and any
+    filtration, and also gives the integrability of the limit.'
+- declaration: MeasureTheory.Supermartingale.condExp_stoppedValueTerminal_ae_le_restrict_le
+  informal: Let X be a progressive real supermartingale indexed by [0, ∞) for a finite measure, with
+    almost surely right-continuous paths and X_t ≥ E(Y | F_t) for every t. For all stopping times
+    σ and τ, possibly infinite, with the almost sure limit X_∞ as value at infinite times,
+    E(X_τ | F_σ) ≤ X_σ almost surely on {σ ≤ τ}.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.18, p. 12, after P.-A. Meyer, Probabilités et
+    potentiel, VI T 13. The Lean statement holds for any filtration and almost surely
+    right-continuous paths; the integrability of X_σ and X_τ is a separate theorem.'
+- declaration: MeasureTheory.isUniformlyIntegrableMartingale_iff_uniformIntegrable_stoppedValue
+  informal: Let X be an adapted real process indexed by [0, ∞) with càdlàg paths, for a finite
+    measure, such that along stopping times T_n increasing almost surely to ∞ every stopped process
+    X^{T_n} is a uniformly integrable martingale. Then X is a uniformly integrable martingale iff
+    it is of class (D), that is the values X_T at the stopping times T finite at every outcome are
+    uniformly integrable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Lemma 1.19(b), p. 12, with the localisation (0.39).
+    The Lean statement holds for any filtration.'
+- declaration: MeasureTheory.isUniformlyIntegrableMartingale_iff_integral_stoppedValueTerminal
+  informal: Let X be an adapted real process indexed by [0, ∞) with càdlàg paths, for a finite
+    measure, converging almost surely to ξ. Then X is a uniformly integrable martingale iff for
+    every stopping time T, possibly infinite, with X_T = ξ on {T = ∞}, X_T is integrable and
+    E(X_T) = E(X_0).
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Lemma 1.20, p. 13. The Lean statement holds for any
+    filtration.'
+- declaration: MeasureTheory.IsFiniteVariationProcess.existsUnique_isIncreasingProcess_sub
+  informal: An adapted real process A indexed by [0, ∞), whose paths are càdlàg and of finite
+    variation on compact intervals, is B - C for exactly one pair of adapted processes B and C
+    with càdlàg, nondecreasing, nonnegative paths and B + C equal to the variation process
+    |A_0| + ∫_0^t |dA_s|.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Lemma 1.35, p. 17. The classes are predicates on one
+    process with every path regular rather than classes up to indistinguishability, and the
+    uniqueness holds among all pairs of processes.'
+- declaration: MeasureTheory.IsStronglyPredictable.variationProcess
+  informal: Let A be a predictable real process indexed by [0, ∞) with right-continuous paths, and
+    no assumption on the variation of its paths. Then the process (t, ω) ↦ |A_0(ω)| + V_t(ω) is
+    predictable, where V_t(ω) is the variation of the path of ω on [0, t] converted to a real number
+    by ENNReal.toReal, so V_t(ω) = 0 where that variation is infinite. For paths of finite
+    variation on compact intervals this process is Jacod's ∫_0^t |dA_s| with A_{0-} = 0.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Lemma 1.35, p. 17, the step of the predictable case that
+    makes the parts B and C predictable when A is. Jacod takes A of finite variation; the Lean
+    statement assumes only right-continuous paths.'
+- declaration: MeasureTheory.IsStoppingTime.isUniformlyIntegrableMartingale_indicator_le_iff
+  informal: For a finite measure, a stopping time T and an integrable F_T-measurable variable Z,
+    the process X_t = Z 1_{T ≤ t} is a uniformly integrable martingale iff E(Z | F_{T-}) = 0 almost
+    surely on {0 < T < ∞}.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Corollary 1.45, p. 20. Jacod states it for the completed
+    filtration; the Lean statement holds for any filtration, and its proof is a direct Dynkin
+    argument rather than one through Doléans measures.'
+- declaration: MeasureTheory.Adapted.isStronglyPredictable_leftLim
+  informal: The left-limit process t ↦ X_{t-} of an adapted real process X indexed by [0, ∞) with
+    càdlàg paths, with X_{0-} = X_0, is predictable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, p. 10, the remark after Proposition 1.10, from 1.8(i).
+    Jacod sets X_{0-} = 0; the two left-limit processes differ by X_0 at time 0, which is
+    predictable as well. The Lean statement holds for any filtration.'
+- declaration: MeasureTheory.IsIncreasingProcess.lintegral_doleansMeasure
+  informal: For an adapted process A indexed by [0, ∞) with càdlàg, nondecreasing, nonnegative
+    paths, the Doléans measure of A, the mixture over P of the Stieltjes measures dA(ω) with the
+    atom A_0 at 0, integrates every nonnegative measurable process X on [0, ∞) × Ω to
+    E ∫_[0,∞) X_s dA_s.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, (1.30) and (1.32), p. 15. The measure is defined on
+    the product of the Borel σ-algebra of [0, ∞) and the σ-algebra of Ω, which is Jacod''s
+    σ-algebra when the latter is complete for P; P is any measure. Only the Stieltjes measure of an
+    increasing path is defined, not the signed one of 1.30.'
+- declaration: MeasureTheory.IsIncreasingProcess.doleansMeasure_eq_zero_of_ae_forall_notMem
+  informal: The Doléans measure of an adapted process with càdlàg, nondecreasing, nonnegative paths
+    charges no evanescent set, that is no set of [0, ∞) × Ω whose sections are empty for almost
+    every outcome; the set need not be measurable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33, condition (ii), necessity, p. 15. Jacod
+    states it for integrable increasing processes; the Lean statement needs no integrability.'
+- declaration: MeasureTheory.IsIncreasingProcess.doleansMeasure_eq_iff_indist
+  informal: For a finite measure P, two adapted processes with càdlàg, nondecreasing, nonnegative
+    paths have the same Doléans measure iff they are indistinguishable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33, uniqueness, p. 16, by part (c) of the
+    proof: agreement on the rectangles [0, t] × F with F ∈ F_t suffices. Jacod states it for
+    integrable increasing processes; the Lean statement needs no integrability.'
+- declaration: MeasureTheory.IsIncreasingProcess.lintegral_doleansMeasure_eq_lintegral_hittingAfter
+  informal: For an adapted process A with càdlàg, nondecreasing, nonnegative paths, an s-finite P
+    and a nonnegative process X measurable for the Doléans measure of A, the Doléans integral of X
+    is ∫_0^∞ E(X_{τ_s}; τ_s < ∞) ds, where τ_s is the first time A reaches the level s.
+  source_ref: 'The change of time behind J. Jacod, Calcul stochastique et problèmes de martingales,
+    Lecture Notes in Math. 714, Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33(iii), p. 16,
+    and Proposition 1.46, p. 21: it gives both without the section theorem, where Jacod refers to
+    C. Dellacherie, Capacités et processus stochastiques, Springer (1972), IV T 41.'
+- declaration: MeasureTheory.IsOptionalProjection.integral_doleansMeasure_eq
+  informal: For a finite measure P, an adapted process A with càdlàg, nondecreasing, nonnegative
+    paths, a measurable process X integrable for the Doléans measure of A, and an optional process
+    Y with Y_T = E(X_T | F_T) almost surely for every stopping time T (both 0 where T is
+    infinite), the Doléans measure of A gives X and Y the same integral.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33, condition (iii), necessity, optional
+    case, p. 16, with the optional projection of Theorem 1.23, p. 14, taken as a hypothesis; for
+    bounded X its existence is MeasureTheory.exists_isOptionalProjection, under the usual
+    conditions. The conditional expectation is Mathlib''s, 0 for a
+    non-integrable variable, so Y is Jacod''s optional projection when every X_T on {T < ∞} is
+    integrable, for instance for bounded X. No usual conditions are needed.'
+- declaration: MeasureTheory.IsIncreasingProcess.lintegral_doleansMeasure_eq_of_forall_isPredictableTime
+  informal: For an s-finite P and a predictable adapted process A with càdlàg, nondecreasing,
+    nonnegative paths, two nonnegative processes X and Y measurable for the Doléans measure of A
+    with E(X_T; T < ∞) = E(Y_T; T < ∞) for every predictable time T have the same Doléans
+    integral.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33, condition (iii), necessity, predictable
+    case, p. 16, in a form without projections: predictable times are those of (0.27), and the
+    first times A reaches a level are predictable. No usual conditions or section theorem are
+    needed; passing to a given predictable projection, defined with announced times, would need the
+    predictable section theorem.'
+- declaration: MeasureTheory.IsUniformlyIntegrableMartingale.lintegral_stoppedValueTerminal_mul_eq
+  informal: For a finite measure P, a uniformly integrable martingale M with càdlàg paths that is
+    almost surely nonnegative, an adapted process A with càdlàg, nondecreasing, nonnegative paths
+    and a stopping time T, E(M_T A_T) = E ∫_[0,T] M_s dA_s in [0, ∞], with A_{0-} = 0 and, where T
+    is infinite, M_∞ the almost sure limit of M and A_∞ = sup_t A_t.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Proposition 1.46, p. 21. Jacod assumes A locally
+    integrable; the Lean statement needs no integrability of A and holds for any filtration. The
+    proof goes through the change of time and optional sampling rather than Theorems 1.23 and
+    1.33.'
+- declaration: MeasureTheory.IsUniformlyIntegrableMartingale.isPredictableProjection_leftLim
+  informal: For a finite measure and a uniformly integrable martingale X with càdlàg paths, the
+    left-limit process t ↦ X_{t-}, with X_{0-} = X_0, is predictable and satisfies
+    X_{T-} = E(X_T | F_{T-}) almost surely for every time T announced by stopping times (both 0
+    where T is infinite).
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Corollary 1.29, p. 15, for X in the class M rather than
+    M_loc (the localised identities are separate theorems), at times announced at every outcome,
+    and without the uniqueness of the projection, which needs the predictable section theorem.
+    Jacod''s X_- + X_0 1_[[0]] is the left-limit process with X_{0-} = X_0.'
+- declaration: MeasureTheory.exists_isOptionalProjection
+  informal: For a finite measure P and a filtration indexed by [0, ∞) that is right-continuous and
+    complete for P, every bounded real process X measurable for the product σ-algebra has an
+    optional projection, an optional process Y with Y_T = E(X_T | F_T) almost surely for every
+    stopping time T (both 0 where T is infinite).
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.23, p. 14, existence of the optional
+    projection, for bounded X only; the nonnegative unbounded case is not treated. Optional means
+    measurable for the σ-algebra generated by the adapted càdlàg processes. Jacod states the
+    theorem without proof; the Lean proof uses the càdlàg version of a martingale from Lean Pool''s
+    KLS project, optional sampling and a monotone class argument, and no section theorem.
+    Uniqueness, which needs the optional section theorem 1.16, is not included.'
+- declaration: MeasureTheory.exists_isPredictableProjection
+  informal: For a finite measure P and a filtration indexed by [0, ∞) that is right-continuous and
+    complete for P, every bounded real process X measurable for the product σ-algebra has a
+    predictable projection, a predictable process Y with Y_T = E(X_T | F_{T-}) almost surely for
+    every time T announced by stopping times (both 0 where T is infinite).
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.23, p. 14, existence of the predictable
+    projection, for bounded X only and at times announced at every outcome; these are Jacod''s
+    predictable times under the usual conditions and the predictable section theorem 1.16. The
+    Lean proof uses the left limits of the càdlàg version of a martingale (Lean Pool''s KLS
+    project), Lemma 1.21 and a monotone class argument, and no section theorem. Uniqueness, which
+    needs the predictable section theorem, is not included.'
+- declaration: MeasureTheory.IsIntegrableIncreasingProcess.indist_of_doleansMeasure_optional_eq
+  informal: For a finite measure P and a filtration indexed by [0, ∞) that is right-continuous and
+    complete for P, two adapted processes with càdlàg, nondecreasing, nonnegative paths and
+    integrable suprema whose Doléans measures agree on the optional σ-algebra are
+    indistinguishable.
+  source_ref: 'J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.33, p. 15, uniqueness of A in the optional
+    case, in a stronger form: the Doléans measures need only agree on the optional σ-algebra. By
+    condition (iii) for the optional projections of the indicators of the rectangles [0, t] × F,
+    whose existence (Theorem 1.23, p. 14) uses the usual conditions, the measures agree on these
+    rectangles, which determine A. No section theorem is used.'
+- declaration: MeasureTheory.isCompensator_iff
+  informal: For a finite measure and two adapted processes A and B with càdlàg, nondecreasing,
+    nonnegative paths that are locally of integrable variation in Jacod's sense, B is a compensator
+    of A (B is predictable and the Doléans measures of A and B agree on the predictable σ-algebra)
+    if and only if B is predictable, A_0 = B_0 almost surely and A - B is locally a uniformly
+    integrable martingale.
+  source_ref: J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 1.38, p. 18, the equivalence of (i) and (ii)
+    for increasing A. The existence and the uniqueness of the compensator are not included; the
+    uniqueness needs the predictable section theorem.
+- declaration: ProbabilityTheory.MarkedPointProcess.HasRandomMeasureIntensity.eLpNorm_compensatedL2Integral
+  informal: Let ξ be an adapted random measure on [0, ∞) × E whose compensator is ψ(s, ω, z) ds
+    ν(dz) for a predictable ψ with values in [0, ∞] and a σ-finite ν. Assume ξ is almost surely
+    finite on bounded time intervals on a countable mark cover and time-simple, meaning that its
+    measure is s-finite and for ξ(ω)-almost every point (t, z) its restriction to {t} × E is the
+    unit Dirac mass at (t, z). For every predictable H square integrable against
+    P(dω) ψ ds ν(dz), the L² compensated integral of H against ξ - ψ ds ν(dz) has the same L²
+    norm under P as H against that measure.
+  source_ref: J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, (3.63)–(3.66) and Proposition 3.71(a), for an
+    absolutely continuous compensator and with no integrability of ξ itself; the atoms need not be
+    enumerable in time.
+- declaration: ProbabilityTheory.MarkedPointProcess.HasRandomMeasureIntensity.isPoissonRandomMeasure
+  informal: A random measure on [0, ∞) × E that has the compensator ds ν(dz) in some filtration,
+    with ν σ-finite, and is almost surely integer-valued with total mass at most one on every
+    time slice {t} × E, is a Poisson random measure of intensity ds ⊗ ν.
+  source_ref: S. Watanabe, On discontinuous additive functionals and Lévy measures of a Markov
+    process, Japan. J. Math. 34 (1964), 53–70, doi:10.4099/jjm1924.34.0_53, for Poisson processes;
+    J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714, Springer
+    (1979), doi:10.1007/BFb0064907, Theorem 3.34(b), for integer-valued random measures, here with
+    the deterministic compensator ds ⊗ ν and almost-sure total mass at most one on every
+    time slice, allowing infinite activity.
+- declaration: ProbabilityTheory.MarkedPointProcess.HasRandomMeasureIntensity.withDensity_girsanovHellingerDensity
+  informal: Let ξ be an adapted random measure on [0, ∞) × E with compensator ψ₀ ds ν(dz)
+    on the whole time axis, with σ-finite ν and predictable ψ₀ equal to one through T. Assume ξ is
+    almost surely finite on bounded time intervals on a countable mark cover, integer-valued
+    and time-simple, with total mass at most one on each time slice. Let φ be a predictable
+    factor with values in [0, ∞] such that ∫_[0,T]×E (√φ - 1)² ds ν(dz) ≤ K almost surely for
+    a finite K. Along any increasing measurable exhaustion Bₙ of E with ν(Bₙ) < ∞, the
+    densities on [0, T] × Bₙ converge in L¹ to a density of mean one. Under the law with this
+    density ξ has compensator φ ds ν(dz) through T and ψ₀ ds ν(dz) after T.
+  source_ref: J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 7.31 and 8.25–8.30, for compensators without
+    time atoms; L. Leskelä, Information divergences and likelihood ratios of Poisson processes and
+    point patterns, IEEE Trans. Inf. Theory 70 (2024), doi:10.1109/TIT.2024.3472448, Theorem 4
+    (arXiv:2404.00294, Theorem 4.4), for deterministic Poisson intensities. The Lean construction
+    extends the compensated likelihood ratio to random predictable factors in infinite activity.
+- declaration: ProbabilityTheory.MarkedPointProcess.IsMPPLocallyFinite.girsanovKernel_poissonMPPKernel_absolutelyContinuous_iff
+  informal: Let P be the Poisson marked point process with finite mark intensity ν on a nonempty
+    standard Borel space, and P^y the law given by Jacod's Markov Girsanov kernels with the
+    same initial law (T₀, Z₀). The predictable factor φ takes values in [0, ∞] and is integrable
+    on bounded time intervals after every finite history. Assume P^y does not explode. Then
+    P^y is absolutely continuous with respect to P on the σ-algebra generated by all times
+    exactly when the Hellinger integral of (√φ - 1)² over times strictly after T₀ and all marks
+    is finite P^y-almost surely.
+  source_ref: Yu. M. Kabanov, R. Sh. Liptser and A. N. Shiryaev, Absolute continuity and singularity
+    of locally absolutely continuous probability distributions. II, Math. USSR-Sb. 36 (1980), 31–58,
+    doi:10.1070/SM1980v036n01ABEH001760; J. Jacod, Calcul stochastique et problèmes de martingales,
+    Lecture Notes in Math. 714, Springer (1979), doi:10.1007/BFb0064907, Theorem 8.35(b) and
+    Corollary 8.37, without time atoms. Lean Pool's girsanovKernel_poissonMPPKernel_equivalent_iff
+    assumes ε ≤ φ ≤ C; here φ is unbounded.
+- declaration: ProbabilityTheory.MarkedPointProcess.trim_iSup_mppLaw_hawkesFactor_mutuallySingular
+  informal: Let P be the Poisson marked point process with finite mark intensity ν on a nonempty
+    standard Borel space, started at (0, z₀), and P^H the law with the linear Hawkes intensity μ(z)
+    + Σ_{i ≥ 1, T_i < t} h(t - T_i, z, Z_i), where time zero is a non-exciting seed. Assume μ and h
+    are measurable and finite, 0 < ∫ μ dν < ∞, ∫∫ h(s, z, z') ds ν(dz) ≤ c < 1 for every parent
+    mark z', and the Girsanov kernels are Markov. Unless μ = 1
+    ν-almost everywhere and ∫∫ h(s, z, z') ds ν(dz) = 0 for ν-almost every z', P^H and P are
+    mutually singular on the σ-algebra generated by all times.
+  source_ref: J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714,
+    Springer (1979), doi:10.1007/BFb0064907, Theorem 8.35 and Corollary 8.37 (Hellinger criteria),
+    applied to the Hawkes intensity of A. G. Hawkes and D. Oakes, A cluster process representation
+    of a self-exciting process, J. Appl. Probab. 11 (1974), 493–503, doi:10.2307/3212693. On every
+    finite horizon the density of P^H has mean one
+    (lintegral_mppGirsanovDensityAt_hawkesFactor_eq_one).
+- declaration: ProbabilityTheory.MarkedPointProcess.iSup_mppIntensityEnergy_sub_eq_zero_iff
+  informal: Let marked points on a finite measure space have, on every horizon, the predictable
+    intensity a in a filtration G and b in a smaller filtration F, with respect to dt ν(dz) for a
+    finite ν, and let the energy E ∫_(0,S]×E 𝔥(a) ds ν(dz), 𝔥(x) = x log x - x + 1, be finite for
+    every S. Then the supremum over S of the defect E ∫_(0,S]×E 𝔥(a) - E ∫_(0,S]×E 𝔥(b) is zero if
+    and only if a = b almost everywhere for P ⊗ ds ⊗ ν on (0, S] × E for every S.
+  source_ref: 'Yu. M. Kabanov, The capacity of a channel of the Poisson type, Theory Probab. Appl.
+    23 (1978), 143–147, doi:10.1137/1123013, equation (2), gives the mutual information of a Poisson
+    channel input and its counting-process output. The Lean identity
+    HasPredictableIntensity.mppIntensityEnergy_eq_add gives E ∫ b 𝔥(a / b) as the entropy defect for
+    generic nested filtrations. See P. Brémaud, Point Processes and Queues: Martingale Dynamics,
+    Springer (1981), doi:10.1007/978-1-4684-9477-8, Chapter II, for smaller-filtration intensities.'
+- declaration: ProbabilityTheory.MarkedPointProcess.IsPoissonRandomMeasure.hasIndepIncrements_levyJumpProcess
+  informal: Let N be a Poisson random measure on [0, ∞) × ℝ^d with intensity dt ⊗ ν for a Lévy
+    measure ν (no mass at 0 and ∫ min(1, |x|²) dν < ∞). The jump process X_t = ∫_[0,t]×{|x| ≥ 1} x
+    N(ds, dx) + ∫_[0,t]×{|x| < 1} x (N - dt ⊗ ν)(ds, dx), the second integral taken coordinatewise
+    in L², has independent increments.
+  source_ref: D. Applebaum, Lévy Processes and Stochastic Calculus, 2nd ed., Cambridge University
+    Press (2009), doi:10.1017/CBO9780511809781, §2.4, the jump part of the Lévy–Itô decomposition;
+    J. Jacod, Calcul stochastique et problèmes de martingales, Lecture Notes in Math. 714, Springer
+    (1979), doi:10.1007/BFb0064907, Chapter III, §3b. The drift and the Brownian part are not
+    included, and no càdlàg version of X is built.
+- declaration: ProbabilityTheory.MarkedPointProcess.IsPoissonRandomMeasure.hasRandomMeasureIntensity_thinningSolution_hawkes
+  informal: Let M be a Poisson random measure on [0, ∞) × E × [0, ∞) with intensity dt ⊗ ν ⊗ du, ν
+    σ-finite, finite on [0, t] × A_n at every outcome for a countable measurable cover (A_n) of E ×
+    [0, ∞). For a measurable baseline μ₀ ≥ 0 and kernel h ≥ 0, let ξ be the solution of ξ(dt, dz) =
+    ∫ 1{u < μ₀(z) + ∫_[0,t)×E h(t - s, z, z') ξ(ds, dz')} M(dt, dz, du) obtained outcome by outcome
+    by monotone Picard iteration. In the natural filtration of M, ξ has the intensity μ₀(z) +
+    ∫_[0,t)×E h(t - s, z, z') ξ(ds, dz') with respect to dt ν(dz).
+  source_ref: P. Brémaud and L. Massoulié, Stability of nonlinear Hawkes processes, Ann. Probab. 24
+    (1996), 1563–1588, doi:10.1214/aop/1065725193, the Poisson embedding; P. A. W. Lewis and G. S.
+    Shedler, Simulation of nonhomogeneous Poisson processes by thinning, Naval Res. Logist. Quart.
+    26 (1979), 403–413, doi:10.1002/nav.3800260304. No bound on μ₀, h or the branching ratio is
+    assumed; the uniqueness of the solution is not included.
+- declaration: ProbabilityTheory.MarkedPointProcess.clockMarkInverse_clockMarkPath_of_mem
+  informal: On the canonical space of sequences (T_n, Z_n) in [0, ∞] × E, let θ give for each path
+    an order isomorphism of [0, ∞], with θ(t) adapted to the natural filtration of the points, and
+    let g_n be a change of marks read on the past with a left inverse g*_n in the mark variable. For
+    every path that starts at time 0 and has strictly increasing finite event times, with ∞
+    allowed to repeat at the end, the explicit recursion clockMarkInverse recovers the path
+    from its image under the clock θ and the change of marks g.
+  source_ref: L. Coutin and L. Decreusefond, Invertibility of functionals of the Poisson process and
+    applications, arXiv:2307.02887v2, §3, gives related law-based inversion results for unmarked
+    Poisson processes. The Lean theorem gives a pathwise inverse of one adapted clock and a mark
+    change on increasing paths. See also J. Jacod, Calcul stochastique et problèmes de martingales,
+    Lecture Notes in Math. 714, Springer (1979), doi:10.1007/BFb0064907, §X.1, for time changes.
+- declaration: MeasureTheory.sq_integral_norm_fourier_le
+  informal: 'Let K : ℝ → ℂ be differentiable with derivative K'', both in L¹ ∩ L². Then the Fourier
+    transform 𝓕K(ξ) = ∫ K(x) exp(-2πi x ξ) dx is integrable and
+    (∫ |𝓕K|)² ≤ (∫ |K|²)^{1/2} (∫ |K''|²)^{1/2}.'
+  source_ref: 'A. Beurling, Sur les intégrales de Fourier absolument convergentes et leur application
+    à une transformation fonctionnelle, Neuvième Congrès des Mathématiciens Scandinaves,
+    Helsinki (1938), published 1939, 345–366. The Lean estimate uses Mathlib''s Fourier convention.
+    For the underlying inequality, see F. Carlson, Une inégalité, Ark. Mat. Astr. Fysik 25B (1934),
+    no. 1, 1–5, and G. H. Hardy, A note on two inequalities, J. London Math. Soc. 11 (1936),
+    167–170, doi:10.1112/jlms/s1-11.3.167.'
+- declaration: MeasureTheory.exists_symm_step_kernel_of_bounds
+  informal: 'Let ρ be a finite measure with partitions into finitely many cells of arbitrarily small
+    mass, and f a symmetric measurable kernel with |f| ≤ M, ∬ f² = v > 0, ∫ f(x, y)² ρ(dy) ≤ r for
+    almost every x, and operator bound η > 0 on bounded functions of L²(ρ). For all δ > 0 and q > 1
+    there is a symmetric step kernel A(π(x), π(y)), zero on the diagonal cells, with the same ∬ A² = v,
+    ∬ |f - A| ≤ δ, |A| ≤ q M, influences at most q² r and operator bound q η.'
+  source_ref: 'For the approximation of symmetric bounded kernels by step functions, see L. Lovász,
+    Large Networks and Graph Limits, AMS Colloquium Publications 60, 2012, doi:10.1090/coll/060. The
+    simultaneous control of the influences and of the operator norm is stated here for its own sake.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.marking
+  informal: 'On a space with an s-finite measure P, let the points (T_n, Z_n) have predictable
+    intensity λ on [0, τ] relative to an s-finite ν. Let the ζ_n be independent with probability
+    law ρ, independent of the process. Then the points with the marks
+    (Z_n, ζ_n) have the intensity λ with respect to ν ⊗ ρ, on the product space and for a filtration
+    under which ζ_n is known from T_n on.'
+  source_ref: 'For Poisson processes, see J. F. C. Kingman, Poisson Processes, Oxford University Press 1993,
+    Section 5.2. For stochastic intensities and marks, see P. Brémaud, Point Processes and Queues,
+    Springer 1981, doi:10.1007/978-1-4684-9477-8, Chapter VIII.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.thin
+  informal: 'On a space with an s-finite measure P, let the points (T_n, Z_n) have predictable
+    intensity λ on [0, τ] relative to an s-finite ν, and let K ≥ 0. Give the points independent
+    uniform variables u_n and keep the points with
+    u_n λ(T_n, Z_n) ≤ K. The points that are kept, in increasing order, have the intensity min(λ, K).
+    The intensity λ need not be bounded or integrable.'
+  source_ref: 'Background on simulation by thinning: P. A. W. Lewis and G. S. Shedler,
+    Simulation of nonhomogeneous Poisson processes by thinning, Naval Res. Logist. Quart. 26
+    (1979), 403–413, doi:10.1002/nav.3800260304, and Y. Ogata, On Lewis'' simulation method for
+    point processes, IEEE Trans. Inform. Theory 27 (1981), 23–31, doi:10.1109/TIT.1981.1056305.
+    The Lean variant caps the intensity of an existing marked process.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.super
+  informal: 'Let two independent processes have predictable intensities λ and λ'' on [0, τ] with respect
+    to the same s-finite ν, and almost surely finitely many points on [0, τ]. The points of the first
+    and the points of the second in a measurable set D of times and marks, listed in increasing
+    order, have the intensity λ + 1_D λ'' on the product space.'
+  source_ref: 'For Poisson processes, see J. F. C. Kingman, Poisson Processes, Oxford University Press 1993,
+    Section 2.2. For the definition of the intensity, see P. Brémaud, Point Processes and Queues,
+    Springer 1981, doi:10.1007/978-1-4684-9477-8, Chapter II. The restriction of the second process
+    to D is an addition of the Lean statement.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.lintegral_pointCount_pow_ne_top
+  informal: 'On a finite measure space, if the predictable intensity satisfies λ ≤ C relative
+    to a finite reference measure ν, then the point count on [0, τ] has finite moments of every
+    natural order.'
+  source_ref: 'The proof applies the identity that defines the intensity to powers of the number of earlier
+    points. For this identity, see P. Brémaud, Point Processes and Queues, Springer 1981,
+    doi:10.1007/978-1-4684-9477-8, Chapter II.'
+- declaration: ProbabilityTheory.MarkedPointProcess.HasPredictableIntensity.integral_apply_path_of_growth
+  informal: 'On a probability space, let the predictable intensity satisfy λ ≤ C relative to a
+    finite reference measure ν, and let X be the path with bounded predictable jumps c and
+    drift β in a separable Banach space. If f is C¹
+    with ‖f''(x)‖ ≤ L (1 + ‖x‖)^p, then f(X_τ) is integrable, and its mean is f(x₀) plus the mean of
+    the drift term and of the jump term of the generator.'
+  source_ref: 'E. B. Dynkin, Markov Processes, Vol. I, Springer 1965, Chapter V,
+    doi:10.1007/978-3-662-00031-1, for Markov processes. The Lean statement extends
+    integral_apply_path_of_ae_finite from a bounded derivative to polynomial growth, for a bounded
+    intensity.'
+tags:
+- malliavin-calculus
+- steins-method
+- poisson-distribution
+- kullback-leibler
+- probability-metrics
+msc:
+- 60E05
+- 60H07
+- 60G55
+- 94A17
+- 60F05
+- 60E15
+- 60G44
+- 60G57
+- 60G07
+- 60G40
+- 60G51

@@ -1,0 +1,57 @@
+{
+  "checkedAt": "2026-12-31T20:36:11.378Z",
+  "result": "PASS",
+  "expected": 124170,
+  "filesystemFiles": 124170,
+  "successful": 124170,
+  "failed": 0,
+  "failedFiles": [],
+  "uncountedFiles": [
+    {
+      "path": "LeanPool/Feige/InsertionCommonLaw.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/ClassField/Places/TameInertia.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/Cohomology/Duality/Contraction.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/HighContrastHomogenization/Support/Book/Ch05/Theorems/Section53/JUpperBoundCoarseFluctuations/WeakNormSquareIntegrability.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/New/Exchange/StableSpaces.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/General/Analysis/FundamentalDomain.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/Shimura/Eigenspace/EigenQuotient.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/CM/Sigma/CurveTheta.lean",
+      "reason": "Its single-threaded compilation failed."
+    }
+  ],
+  "limits": {
+    "fileSeconds": 1800,
+    "fileMemoryBytes": 17179869184,
+    "maxFailedFiles": 10,
+    "maxUncountedFiles": 100
+  },
+  "missing": [],
+  "unexpected": [],
+  "allSourcesUnchanged": true,
+  "allSummariesMatchRecordings": true,
+  "allProjectBuildsPassed": true,
+  "projectGroups": 672,
+  "sessionCompletedAt": "2026-12-31T20:36:11.378Z",
+  "commit": "9e920d20d226f1d22524ca7d2be1dd89416fb9cd"
+}
