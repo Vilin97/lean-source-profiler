@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "kind": "leanpool-public-source-profile",
-  "builtAt": "2026-12-30T14:30:21.187182+00:00",
-  "commit": "c4eab1f441925abdcacacc852f5a41f27e72a239",
-  "profilerCommit": "249d92271cfc2fdfb3389c9e9a11762f2644242f",
-  "fileCount": 124168,
+  "builtAt": "2026-12-31T20:42:09.717311+00:00",
+  "commit": "9e920d20d226f1d22524ca7d2be1dd89416fb9cd",
+  "profilerCommit": "63946e39340150b4c3e5f72228e382110bfea990",
+  "fileCount": 124170,
   "failedFileCount": 0,
   "projectGroups": 672,
-  "startedAt": "2026-12-30T09:38:47.315Z",
-  "completedAt": "2026-12-30T14:20:42.513Z",
-  "elapsedMs": 16915198,
+  "startedAt": "2026-12-31T15:00:35.064Z",
+  "completedAt": "2026-12-31T20:36:11.378Z",
+  "elapsedMs": 20136314,
   "overview": {
-    "sha256": "b93a3a8fe0f9a376e325c183768ee0b468ee5be3144c36bb5b80f8fd19857637",
-    "bytes": 10548034
+    "sha256": "bdd4ced3b1329ead2d27cc1f7ed9727a3b735ebbdc3517bff43c02266694bfad",
+    "bytes": 10512064
   },
   "includes": [
     "projects",
@@ -26,6 +26,6 @@
     "heartbeats"
   ],
   "rawOperationTracesIncluded": false,
-  "dataCommit": "857539fac834d1e8fcce64f4aebd2e81395ac437",
-  "recordingRun": 52721464843
+  "dataCommit": "521cf7c0ce6205bdc1ad49510d3d0317716a82b8",
+  "recordingRun": 52985242540
 }

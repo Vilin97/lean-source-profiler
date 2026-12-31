@@ -1,18 +1,14 @@
 {
-  "checkedAt": "2026-12-30T14:20:42.513Z",
+  "checkedAt": "2026-12-31T20:36:11.378Z",
   "result": "PASS",
-  "expected": 124168,
-  "filesystemFiles": 124168,
-  "successful": 124168,
+  "expected": 124170,
+  "filesystemFiles": 124170,
+  "successful": 124170,
   "failed": 0,
   "failedFiles": [],
   "uncountedFiles": [
     {
-      "path": "LeanPool/GeneralizedRiemannHypothesis/New/Exchange/StableSpaces.lean",
-      "reason": "Its single-threaded compilation failed."
-    },
-    {
-      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/CM/Sigma/CurveTheta.lean",
+      "path": "LeanPool/Feige/InsertionCommonLaw.lean",
       "reason": "Its single-threaded compilation failed."
     },
     {
@@ -24,7 +20,15 @@
       "reason": "Its single-threaded compilation failed."
     },
     {
-      "path": "LeanPool/Feige/InsertionCommonLaw.lean",
+      "path": "LeanPool/HighContrastHomogenization/Support/Book/Ch05/Theorems/Section53/JUpperBoundCoarseFluctuations/WeakNormSquareIntegrability.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/New/Exchange/StableSpaces.lean",
+      "reason": "Its single-threaded compilation failed."
+    },
+    {
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/General/Analysis/FundamentalDomain.lean",
       "reason": "Its single-threaded compilation failed."
     },
     {
@@ -32,7 +36,7 @@
       "reason": "Its single-threaded compilation failed."
     },
     {
-      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/General/Analysis/FundamentalDomain.lean",
+      "path": "LeanPool/GeneralizedRiemannHypothesis/Lib/CM/Sigma/CurveTheta.lean",
       "reason": "Its single-threaded compilation failed."
     }
   ],
@@ -48,6 +52,6 @@
   "allSummariesMatchRecordings": true,
   "allProjectBuildsPassed": true,
   "projectGroups": 672,
-  "sessionCompletedAt": "2026-12-30T14:20:42.513Z",
-  "commit": "c4eab1f441925abdcacacc852f5a41f27e72a239"
+  "sessionCompletedAt": "2026-12-31T20:36:11.378Z",
+  "commit": "9e920d20d226f1d22524ca7d2be1dd89416fb9cd"
 }
