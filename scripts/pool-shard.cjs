@@ -8,13 +8,13 @@
 // CI made of the same sources, restored into .lake.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const zlib = require('node:zlib');
 const { setTimeout: delay } = require('node:timers/promises');
 const { ProcessLimitError, stopLargest } = require('../out/capture.js');
 const pool = require('./capture-whole-pool.cjs');
 const { sampler } = require('./work-profile.cjs');
-const { Modules, completeSetup } = require('./module-setup.cjs');
+const { Modules, missingDependencies, completeSetup } = require('./module-setup.cjs');
 const { fileDigest, readJson, writeJson } = pool;
 
 const PUBLISHED = path.resolve(__dirname, '../docs/pool/manifest.json');
@@ -94,6 +94,20 @@ async function prepareSetup(repository, modules, entry) {
   await writeJson(setup, completeSetup(modules, await readJson(setup)));
 }
 
+/**
+ * Compile the dependencies that the restored build lacks. CI saves compiled
+ * dependencies rarely, so a module that the pool began to use since is not there.
+ */
+function buildDependencies(repository, modules, entries, lake) {
+  const missing = missingDependencies(modules, entries.map(entry => entry.path.replace(/\.lean$/, '').replaceAll('/', '.')));
+  if (!missing.length) return missing;
+  console.log(`Building ${missing.length} dependency modules that CI has not saved: ${missing.join(', ')}`);
+  const { status, error } = spawnSync(lake, ['build', ...missing.map(name => '+' + name)], { cwd: repository, stdio: 'inherit' });
+  // The files that need a module that failed will say so themselves.
+  if (error || status) console.error(`Lake could not build them all: ${error?.message ?? 'exit ' + status}`);
+  return missing;
+}
+
 // Node knows no processor names on ARM.
 function processor() {
   try { return /^Model name:\s*(.+)$/m.exec(execFileSync('lscpu', { encoding: 'utf8' }))?.[1]; } catch { return undefined; }
@@ -133,8 +147,10 @@ async function captureShard(repository, plans, output, index, signal) {
   if (path.resolve(repository) !== expected.repository) throw new Error('The plan was made for ' + expected.repository);
   const startedAt = pool.now(), limits = pool.bounds(), lake = process.env.LAKE || 'lake', modules = new Modules(repository);
   await fs.mkdir(output, { recursive: true });
+  const entries = shardFiles(expected, shard);
+  buildDependencies(repository, modules, entries, lake);
   const work = await sampler(repository, output, lake, signal), files = {}, seconds = {}, uncounted = [], errors = [];
-  const entries = shardFiles(expected, shard), jobs = Number(process.env.LEAN_POOL_PROFILE_JOBS || 2);
+  const jobs = Number(process.env.LEAN_POOL_PROFILE_JOBS || 2);
   let done = 0;
   async function attempt(entry, counting) {
     const began = performance.now();
@@ -230,5 +246,5 @@ async function main([command, ...args]) {
   else throw new Error('Usage: pool-shard.cjs plan REPOSITORY PLAN SHARDS [PROJECTS] | capture REPOSITORY PLAN OUTPUT INDEX | merge PLAN PARTS OUTPUT');
 }
 
-module.exports = { estimates, divide, plan, guardMemory, captureShard, merge };
+module.exports = { estimates, divide, plan, buildDependencies, guardMemory, captureShard, merge };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

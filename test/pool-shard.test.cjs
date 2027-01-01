@@ -6,7 +6,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { divide, guardMemory, merge } = require('../scripts/pool-shard.cjs');
+const { buildDependencies, divide, guardMemory, merge } = require('../scripts/pool-shard.cjs');
 const { parseHeader, Modules, importArtifacts } = require('../scripts/module-setup.cjs');
 const { decodeCounts } = require('../scripts/work-profile.cjs');
 const { summarize } = require('../scripts/whole-pool-summary.cjs');
@@ -45,6 +45,21 @@ test('import artifacts follow public imports, and private data follows only impo
   assert.equal(uses.Dep[0][0], path.join(root, '.lake/packages/dep/.lake/build/lib/lean/Dep.olean'));
   assert.equal(uses['LeanPoolLinters.X'][1][1], path.join(root, '.lake/build/lib/lean/LeanPoolLinters/X.ir'));
   assert.throws(() => importArtifacts(modules, 'Absent'), /No source/);
+});
+
+test('only dependencies that nobody compiled are built before the captures', async t => {
+  const root = await sources(t, {
+    'Pool/A.lean': 'module\npublic import Pool.B\nimport Dep.Saved\nimport Lean', 'Pool/B.lean': 'module\nmeta import Dep.New', 'Pool/C.lean': 'import Dep.Saved',
+    '.lake/packages/dep/Dep/Saved.lean': 'module\nimport Dep.Inner', '.lake/packages/dep/Dep/New.lean': 'module\nimport Dep.Other',
+    '.lake/packages/dep/.lake/build/lib/lean/Dep/Saved.olean': '',
+    'lake': '#!/bin/sh\necho "$@" >> calls\nexit 1' });
+  await fs.chmod(path.join(root, 'lake'), 0o755);
+  const build = (...names) => buildDependencies(root, new Modules(root), names.map(name => ({ path: `Pool/${name}.lean` })), path.join(root, 'lake'));
+  assert.deepEqual(build('C'), []);
+  await assert.rejects(fs.access(path.join(root, 'calls')), 'Lake does not run without need');
+  // B is in another share, but A loads what B imports. A failed build leaves the verdict to the captures.
+  assert.deepEqual(build('A', 'C'), ['Dep.New']);
+  assert.equal(await fs.readFile(path.join(root, 'calls'), 'utf8'), 'build +Dep.New\n');
 });
 
 test('division assigns each file once and evens out the cost', () => {

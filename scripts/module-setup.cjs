@@ -87,8 +87,24 @@ class Modules {
     const artifacts = header.isModule
       ? [[built + '.olean', built + '.olean.server'], [built + '.ir.sig', built + '.ir']] : [[built + '.olean'], []];
     const all = header.isModule ? [[...artifacts[0], built + '.olean.private'], artifacts[1]] : artifacts;
-    return { name, ...header, artifacts, all };
+    return { name, ...header, artifacts, all, isDependency: root[1] !== this.repository };
   }
+}
+
+/** Modules of Lake packages that these modules need and nobody has compiled. */
+function missingDependencies(modules, names) {
+  const seen = new Set(names), queue = [...seen], missing = [];
+  while (queue.length) {
+    const module = modules.get(queue.pop());
+    if (!module) continue;
+    if (module.isDependency) {
+      // Lake compiles a module after its imports, so those of a compiled one exist.
+      if (!fs.existsSync(module.artifacts[0][0])) missing.push(module.name);
+      continue;
+    }
+    for (const { name } of module.imports) if (!seen.has(name)) { seen.add(name); queue.push(name); }
+  }
+  return missing.sort();
 }
 
 /** Artifacts of every module that importing `name` makes visible, by module name. */
@@ -132,4 +148,4 @@ function completeSetup(modules, setup) {
   return { ...setup, importArts: importArtifacts(modules, setup.name) };
 }
 
-module.exports = { parseHeader, Modules, importArtifacts, completeSetup };
+module.exports = { parseHeader, Modules, missingDependencies, importArtifacts, completeSetup };
